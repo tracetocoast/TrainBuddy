@@ -1,4 +1,6 @@
-# 约课排班 Mock API（对齐设计文档 API04–API10）
+# 约课排班接口说明（对齐设计文档 API04–API10）
+
+文件名仍为 `API-booking-mock.md`，避免打断既有链接。现行实现由小程序 `bookingApi` 调用服务端 HTTP，不是页面内 Mock。
 
 实现文件：`miniprogram/services/bookingApi.js`  
 配置：`miniprogram/utils/scheduleConfig.js`

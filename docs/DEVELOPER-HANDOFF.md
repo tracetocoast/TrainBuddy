@@ -1,6 +1,6 @@
 # TrainBuddy 开发接手指南
 
-更新：2026-11-05，适用 main 的 V1.6。先读本文，再读 [V1.6 连续浏览](design-archive/V1.6/README.md)、 [V1.5 动作库设计](design-archive/V1.5/README.md)、[V1.4 数据目录](design-archive/V1.4/README.md) 与 [V1.3 设计与审计](design-archive/V1.3/README.md)。动作库现为固定搜索、左侧分类、顶部器械和双列卡片，结果分页由内部 scroll-view 触底驱动，不能只依赖页面 onReachBottom。分页查询使用末尾 bodyPart，视口分类 activeBodyPart 仅用于导航高亮；sectionHistory 保存已完成分类，不要将两者混用。关键词搜索不自动跨分类。本文件记录实现决策与接手步骤；不代表生产发布验收。
+更新：2026-11-29。当前工作区在 `srz_release`，代码记录到 [V1.29](releases/V1.29.md)。未特别指定分支时，协作仍沿用已有 `main`；用户指定 `srz_release` 或 `hyy_release` 时使用已有分支，不自行新建。先读本文，再读 [V1.29 训练执行](design-archive/V1.29/README.md) 与 [V1.27 品牌色](design-archive/V1.27/README.md)。动作库仍为固定搜索、左侧分类、顶部器械和双列卡片，结果分页由内部 scroll-view 触底驱动，不能只依赖页面 onReachBottom。分页查询使用末尾 bodyPart，视口分类 activeBodyPart 仅用于导航高亮；sectionHistory 保存已完成分类，不要将两者混用。关键词搜索不自动跨分类。本文件记录接手步骤，不代表生产发布验收。早期 V1.3–V1.6 的设计细节仍在对应归档里。
 
 ## 新电脑第一次启动（Windows PowerShell）
 
@@ -9,10 +9,12 @@
 ```powershell
 git clone https://github.com/tracetocoast/TrainBuddy.git
 cd TrainBuddy
-git switch main
+git switch srz_release
 npm ci --prefix server
 node scripts/start-local.cjs
 ```
+
+macOS 使用同一条 `node scripts/start-local.cjs`。健康检查可改为 `curl -fsS http://127.0.0.1:8787/health`。
 
 保持该终端运行。另开终端在仓库根目录检查：
 
@@ -39,7 +41,7 @@ Invoke-RestMethod http://127.0.0.1:8787/health
 
 - 没有 .env 也能启动本地演示 API。默认 AI_PROVIDER=unavailable，VOICE_ASR_PROVIDER=mock；界面存在不代表真实 AI/ASR 已开通。
 - 如需环境文件，复制 server/.env.example 为 server/.env，仅填写自己的授权配置。真实微信登录、图片和语音供应商密钥只放服务端；不要发到聊天、客户端或 GitHub。此次没有迁移或配置旧电脑密钥。
-- main 当前默认是 Node.js/Express＋JSON 文件存储（server/data/store.json），不是已验收的 PostgreSQL 生产部署。历史部署讨论和独立分支文档不能替代当前运行证据。
+- 当前默认是 Node.js/Express＋JSON 文件存储（server/data/store.json），不是已验收的 PostgreSQL 生产部署。历史部署讨论和独立分支文档不能替代当前运行证据。
 - .env、server/data、node_modules、config.generated.js、project.private.config.json 不随 Git 同步。需要真实历史数据时单独做授权备份与恢复，不用演示数据覆盖。
 - project.config.json 若被本机工具修改，提交前用 git diff 检查；不要顺手把全部本机设置上传。
 
@@ -47,7 +49,7 @@ Invoke-RestMethod http://127.0.0.1:8787/health
 
 ```powershell
 git status --short
-git pull --ff-only origin main
+git pull --ff-only origin srz_release
 node --test server/test/*.test.js
 node scripts/check-interaction-build.cjs
 ```
@@ -56,19 +58,20 @@ node scripts/check-interaction-build.cjs
 
 本轮干净副本：npm 10.9.2 安装锁文件依赖成功（72 包），165 项测试通过，35 WXML/41 WXSS 编译成功；不含本机密钥和已有业务数据。真实手机、弱网、录音中断和完整多尺寸验收仍未完成。
 
-日常沿用 main；用户明确指定 HYY 时使用既有 hyy_release，不自行新增分支。每版提交同时维护 docs/releases/V版本号.md 和 docs/design-archive/V版本号/，说明具体改动、测试及未验证事项。前端改完同步微信开发者工具。按当前授权，完成测试后直接提交并推送 main；某次任务明确禁止推送时遵守该次限制。
+日常在当前 `srz_release` 上继续；未指定分支时沿用已有 `main`，用户明确要求 HYY 时使用已有 `hyy_release`，不自行新增分支。每版提交同时维护 docs/releases/V版本号.md 和 docs/design-archive/V版本号/，说明具体改动、测试及未验证事项。前端改完同步微信开发者工具。某次任务明确禁止推送时遵守该次限制。
 
 ## 文件地图及协作边界
 
 | 区域 | 入口 | 接手要点 |
 | --- | --- | --- |
-| 三导航与角色 | components/bottom-nav、utils/role、utils/guard | 教练工作台/学员/日程，学员课程/记录/进展；权限由服务端授予 |
+| 三导航与角色 | components/bottom-nav、utils/role、utils/guard | 教练工作台/学员/日程，学员首页/训练/进展；权限由服务端授予 |
+| 品牌与皮肤 | components/brand-logo、styles/tokens.wxss、styles/skin-dark.wxss、utils/theme.js | 圆形头盔标志；浅色白底黑字，深色近黑底；强调色为驼金与青铜。减少动效的开关在个人中心 |
 | 教练记录 | pages/record、components/voice-input、utils/speechComposer | voice-input 仅展示状态；原文、候选、实际训练组不同层；不要合并成同一份数据 |
 | 学员详情 | pages/student-profile | 训练历史和计划优先，授权生活资料折叠；私人备注不得展示给学员 |
 | 工作台/日程 | pages/home、booking、schedule-rules | 待确认不是预约成功；演示排班仅 develop 且 demo=1 的显式入口 |
 | 体态 | pages/ai?tool=posture | 直达模式；照片仍归当前登录账号，不自动变成所选学员的照片或评估 |
 | 动作库 | pages/exercises、exercise-detail、server/src/data/exercise-catalog.json | 公开目录 800+；筛选分页；示范图 jsDelivr；自定义动作不进公开列表 |
-| 样式 | styles/tokens、styles/coach、页面 WXSS | Refined Green，教练作用域；不靠连续追加覆盖修样式，不整体换肤 |
+| 样式 | styles/tokens、styles/skin-dark、页面 WXSS | 黑金青铜语义色；不靠连续追加覆盖修样式 |
 | API 与数据 | server/src/routes、services、store；miniprogram/services | 本轮保持契约、数据库与权限逻辑不变 |
 | AI/语音协作 | server 的供应商、Prompt 与 ASR 模块 | 若芷负责的接口和 Prompt 不在前端视觉调整中顺手修改；真实服务验收单独记录 |
 

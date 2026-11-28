@@ -66,6 +66,59 @@
   letter-spacing: 1.2rpx;
 }
 
+/* 学员首页：训练搭子主视觉 */
+.companion-card {
+  position: relative;
+  overflow: hidden;
+  margin: 10rpx 0 24rpx;
+  padding: 26rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 28rpx;
+  background: linear-gradient(135deg, var(--surface), var(--soft));
+  box-shadow: var(--shadow-soft);
+}
+.companion-card::after {
+  position: absolute;
+  top: -86rpx;
+  right: -70rpx;
+  width: 280rpx;
+  height: 280rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 50%;
+  content: '';
+  opacity: .55;
+  pointer-events: none;
+}
+.companion-card-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; min-height: 178rpx; }
+.companion-copy { flex: 1; min-width: 0; padding-right: 12rpx; }
+.companion-kicker { color: var(--muted); font-size: 21rpx; letter-spacing: 2rpx; }
+.companion-name { margin-top: 10rpx; color: var(--ink); font-size: 40rpx; font-weight: 750; line-height: 1.25; }
+.companion-goal { display: inline-block; margin-top: 12rpx; padding: 7rpx 16rpx; border: 1rpx solid var(--line); border-radius: 999rpx; background: var(--surface); color: var(--accent); font-size: 21rpx; }
+.companion-avatar { position: relative; display: flex; align-items: center; justify-content: center; flex: none; width: 172rpx; height: 172rpx; border: 2rpx solid var(--line); border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 10rpx var(--soft); }
+.companion-avatar > text { font-size: 88rpx; line-height: 1; }
+.companion-spark { position: absolute; right: 10rpx; top: 10rpx; color: var(--accent); font-size: 28rpx; }
+.companion-status { position: relative; z-index: 1; margin-top: 6rpx; padding: 18rpx 20rpx; border-radius: 16rpx; background: var(--surface); color: var(--ink-2); font-size: 23rpx; line-height: 1.55; }
+.companion-actions { position: relative; z-index: 1; display: flex; gap: 12rpx; margin-top: 18rpx; }
+.companion-chat, .companion-change { display: flex; align-items: center; justify-content: center; gap: 8rpx; min-height: 76rpx; margin: 0; border-radius: 16rpx; font-size: 24rpx; }
+.companion-chat { flex: 1; background: var(--accent); color: var(--surface); font-weight: 650; }
+.companion-chat-mark { font-size: 26rpx; }
+.companion-change { padding: 0 24rpx; border: 1rpx solid var(--line); background: var(--surface); color: var(--ink-2); }
+.home-section-line { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; }
+.home-inline-link { display: flex; align-items: center; gap: 2rpx; padding: 0; color: var(--accent); background: transparent; font-size: 22rpx; line-height: 1.4; white-space: nowrap; }
+.home-stats-card { display: block; width: 100% !important; margin: 0 0 24rpx; padding: 22rpx 24rpx; text-align: left; border: 1rpx solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+.home-stats-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10rpx; margin-top: 22rpx; }
+.home-stat { min-width: 0; padding-left: 16rpx; border-left: 1rpx solid var(--line); }
+.home-stat:first-child { padding-left: 0; border-left: 0; }
+.home-stat-value { display: block; color: var(--ink); font-size: 36rpx; font-weight: 750; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.home-stat-label { display: block; margin-top: 6rpx; color: var(--muted); font-size: 19rpx; line-height: 1.35; }
+.home-stats-progress { height: 10rpx; margin-top: 18rpx; }
+.home-section-heading { margin: 0 0 12rpx; }
+.home-points-row { display: flex; align-items: center; justify-content: space-between; gap: 14rpx; margin: 22rpx 0 24rpx; padding: 22rpx 24rpx; border: 1rpx solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+.home-points-copy { min-width: 0; }
+.home-points-title { margin-bottom: 5rpx; color: var(--ink); font-size: 25rpx; font-weight: 650; }
+.home-points-copy .sub { font-size: 20rpx; }
+.home-points-link { display: flex; align-items: center; flex: none; gap: 2rpx; padding: 0; color: var(--accent); background: transparent; font-size: 21rpx; }
+
 /* 学员：预约时间优先卡 */
 .booking-card {
   display: flex;
@@ -274,6 +327,12 @@
   .record-launch { padding: 24rpx; gap: 16rpx; }
   .record-launch-hint { font-size: 22rpx; }
   .aux-tools { grid-template-columns: 1fr; gap: 0; }
+  .companion-card { padding: 22rpx; }
+  .companion-avatar { width: 144rpx; height: 144rpx; }
+  .companion-avatar > text { font-size: 72rpx; }
+  .home-stat { padding-left: 10rpx; }
+  .home-stat-value { font-size: 32rpx; }
+  .home-points-row { align-items: flex-start; flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) {
   .card-press, .record-launch, .task-chip { transition: none; transform: none; }

@@ -62,7 +62,7 @@ test('student homepage presents live session and statistics without querying coa
   const dateAt=homeXml.indexOf('home-date')
   assert.ok(dateAt>greetAt && dateAt<quoteAt)
   const css=fs.readFileSync(path.join(root,'pages/home/index.wxss'),'utf8')
-  const quoteBlock=css.slice(css.indexOf('.home-quote'),css.indexOf('.booking-card'))
+  const quoteBlock=css.slice(css.indexOf('.home-quote'),css.indexOf('.companion-card'))
   assert.doesNotMatch(quoteBlock,/border:|background:|border-radius:/)
 })
 test('daily quote stays the same on the same Shanghai day and rotates across dates',()=>{
