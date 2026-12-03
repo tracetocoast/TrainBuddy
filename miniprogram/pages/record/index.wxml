@@ -157,4 +157,5 @@
     </view>
   </block>
 <bottom-nav active="home" />
+  <ui-dialog id="ui-dialog" />
 </view>

@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "兑换"
+  "navigationBarTitleText": "兑换",
+  "usingComponents": {
+    "ui-dialog": "/components/ui-dialog/index"
+  }
 }

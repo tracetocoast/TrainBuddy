@@ -8,6 +8,8 @@ const trainingApi = require('../../services/trainingApi')
 const time = require('../../utils/time')
 const { trainingOverview, upcoming } = require('../../utils/homePresenter')
 const { pickDailyQuote } = require('../../utils/quotes')
+const { reducedMotion } = require('../../utils/interaction')
+const dialog = require('../../utils/dialog')
 
 const COMPANIONS = [
   { type: 'shrimp', name: '增肌虾', goal: '力量与增肌', emoji: '🦐' },
@@ -37,10 +39,12 @@ Page({
     activeSession: null, todayPlan: null, todayPlanDone: false, planCount: 0, recentSessions: [],
     todayCourses: [], todayCourseCount: 0, todayDoneCourseCount: 0, trainingDays: 0, volumeText: '—', todayLabel: '',
     greetName: '你好', planRate: null, recentSummary: null, dailyQuote: null,
-    companion: COMPANIONS[4], companionStatus: '今天也来一起动一动吧，训练记录会帮我们看见每一步进步。'
+    companion: COMPANIONS[4], companionStatus: '今天也来一起动一动吧，训练记录会帮我们看见每一步进步。',
+    reduced: false
   },
 
   onShow() {
+    this.setData({ reduced: reducedMotion() })
     if (!requireLogin(this)) return
     this.refreshPage()
   },
@@ -62,7 +66,7 @@ Page({
       companion,
       loading: true, syncError: '', trainingError: '', bookingError: '',
       todayLabel: label.month + '月' + Number(label.day) + '日 · ' + label.weekday,
-      hasStats: false, sessions: [], todayCourses: [], todayCourseCount: 0, todayDoneCourseCount: 0, pendingCoachCount: 0,
+      hasStats: false, weekBar: 0, dayBar: 0, sessions: [], todayCourses: [], todayCourseCount: 0, todayDoneCourseCount: 0, pendingCoachCount: 0,
       boundCount: 0, nextBooking: null, recentSessions: [], recentSummary: null, activeSession: null,
       todayPlan: null, todayPlanDone: false, trainingTitle: '正在读取训练计划', trainingSubtitle: '', trainingAction: '查看训练',
       exerciseCount: 0, totalSets: 0, doneSets: 0, progressPercent: 0, planCount: 0, planRateText: '—', planRate: null,
@@ -92,6 +96,8 @@ Page({
           this.setData({
             streak: s.diaryStreak || 0,
             weekCount: s.sessionCount,
+            weekBar: Math.min(100, Math.round(((s.sessionCount || 0) / 7) * 100)),
+            dayBar: Math.min(100, Math.round(((s.trainingDays || 0) / 7) * 100)),
             hasStats: true, trainingDays: s.trainingDays || 0,
             volumeText: s.empty && s.empty.volume ? '—' : String(s.volumeKg),
             planRate: s.planCompletionRate != null ? s.planCompletionRate : null,
@@ -179,16 +185,13 @@ Page({
   goPoints() { wx.navigateTo({ url: '/pages/points/index' }) },
   chooseCompanion() {
     const labels = COMPANIONS.map(item => item.name)
-    wx.showActionSheet({
-      itemList: labels,
-      success: (result) => {
-        const next = COMPANIONS[result.tapIndex]
-        const session = getApp().globalData.session
-        if (!next || !session || !session.user) return
-        try { wx.setStorageSync(companionStorageKey(session.user.userId), next.type) } catch (err) {}
-        this.setData({ companion: next })
-        getApp().toast('已切换为' + next.name)
-      }
+    dialog.actionSheet({ itemList: labels }).then((result) => {
+      const next = COMPANIONS[result.tapIndex]
+      const session = getApp().globalData.session
+      if (!next || !session || !session.user) return
+      try { wx.setStorageSync(companionStorageKey(session.user.userId), next.type) } catch (err) {}
+      this.setData({ companion: next })
+      getApp().toast('已切换为' + next.name)
     })
   },
   goCoach() { wx.redirectTo({ url: '/pages/coach/index' }) },

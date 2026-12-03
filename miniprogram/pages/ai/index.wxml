@@ -266,4 +266,5 @@
       <button class="primary goal-sheet-btn" bindtap="onConfirmGoalConfig" loading="{{goalGenerating}}" disabled="{{goalGenerating}}">生成</button>
     </view>
   </view>
+  <ui-dialog id="ui-dialog" />
 </view>

@@ -1,4 +1,7 @@
 {
   "navigationBarTitleText": "个人中心",
-  "usingComponents": { "bottom-nav": "/components/bottom-nav/index" }
+  "usingComponents": {
+    "bottom-nav": "/components/bottom-nav/index",
+    "ui-dialog": "/components/ui-dialog/index"
+  }
 }

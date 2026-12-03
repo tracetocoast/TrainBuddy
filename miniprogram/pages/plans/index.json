@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "训练计划",
-  "usingComponents": {}
+  "usingComponents": {
+    "ui-dialog": "/components/ui-dialog/index"
+  }
 }

@@ -4,6 +4,7 @@ const trainingApi = require('../../services/trainingApi')
 const interaction = require('../../utils/interaction')
 const time = require('../../utils/time')
 const planSchedule = require('../../utils/planSchedule')
+const dialog = require('../../utils/dialog')
 
 const REST_SECONDS = 90
 
@@ -437,30 +438,29 @@ Page({
       return
     }
     if (this._writeBusy || this.data.finishing) return
-    wx.showModal({
+    dialog.confirm({
       title: '返回训练首页？',
       content: '本次训练会保留，之后可在未完成训练中继续。',
-      confirmText: '返回',
-      success: (res) => {
-        if (!res.confirm || this._writeBusy || this.data.finishing) return
-        this._browsePlans = true
-        this.closeRest(true)
-        this.cacheDraft()
-        this.setData({
-          session: null,
-          phase: 'picker',
-          focusView: null,
-          nextHint: null,
-          wheelItems: [],
-          selectedCard: null,
-          planDots: [],
-          activeSid: '',
-          activeGroup: null,
-          lockedExerciseId: '',
-          justCompleted: false
-        })
-        this.reload()
-      }
+      confirmText: '返回'
+    }).then((res) => {
+      if (!res.confirm || this._writeBusy || this.data.finishing) return
+      this._browsePlans = true
+      this.closeRest(true)
+      this.cacheDraft()
+      this.setData({
+        session: null,
+        phase: 'picker',
+        focusView: null,
+        nextHint: null,
+        wheelItems: [],
+        selectedCard: null,
+        planDots: [],
+        activeSid: '',
+        activeGroup: null,
+        lockedExerciseId: '',
+        justCompleted: false
+      })
+      this.reload()
     })
   },
 
@@ -519,15 +519,16 @@ Page({
       this.setData({ restPreference: seconds })
       if (!seconds) this.closeRest()
     }
-    wx.showActionSheet({ itemList: ['关闭计时', '60 秒', '90 秒', '120 秒', '自定义'], success: result => {
+    dialog.actionSheet({ itemList: ['关闭计时', '60 秒', '90 秒', '120 秒', '自定义'] }).then(result => {
+      if (result.tapIndex < 0) return
       if (result.tapIndex < options.length) { save(options[result.tapIndex]); return }
-      wx.showModal({ title: '自定义休息', editable: true, placeholderText: '输入 1–900 秒', success: input => {
+      dialog.prompt({ title: '自定义休息', placeholder: '输入 1–900 秒' }).then(input => {
         if (!input.confirm) return
         const seconds = Number(input.content)
         if (Number.isInteger(seconds) && seconds >= 1 && seconds <= 900) save(seconds)
         else getApp().toast('请输入 1–900 的整数')
-      } })
-    } })
+      })
+    })
   },
 
   openRest() {
@@ -711,8 +712,8 @@ Page({
     const setId = e.currentTarget.dataset.sid
     const exerciseId = this.data.lockedExerciseId
     if (!setId) return this.changeGroup(exerciseId)
-    wx.showModal({ title: '删除这组训练？', content: '本次训练中的这组记录会被移除。',
-      success: result => { if (result.confirm) this.changeGroup(exerciseId, setId) } })
+    dialog.confirm({ title: '删除这组训练？', content: '本次训练中的这组记录会被移除。' })
+      .then(result => { if (result.confirm) this.changeGroup(exerciseId, setId) })
   },
   async changeGroup(exerciseId, setId) {
     const scope = this.workoutScope()
@@ -736,7 +737,7 @@ Page({
   onRemoveAction() {
     if(this._writeBusy || this.data.finishing)return
     const id=this.data.lockedExerciseId
-    wx.showModal({title:'移除这个动作？',content:'本次训练中该动作的训练组也会删除。',success:async result=>{
+    dialog.confirm({title:'移除这个动作？',content:'本次训练中该动作的训练组也会删除。'}).then(async result=>{
       if(!result.confirm || this._writeBusy)return
       this._writeBusy=true
       try{
@@ -748,7 +749,7 @@ Page({
         this.applySession(res.data,false)
       }catch(err){this.setData({saveError:err.message||'删除失败'})}
       finally{this._writeBusy=false}
-    }})
+    })
   },
   onExerciseHistory() {
     if (this.data.showHistory) { this.setData({ showHistory: false }); return }
@@ -959,69 +960,65 @@ Page({
     const app = getApp()
     const session = this.data.session
     this._finishModal = true
-    wx.showModal({
+    dialog.confirm({
       title: '结束训练',
       content: '已完成 ' + session.done_sets + ' 组。未完成组将标为跳过。重复点击不会重复累计次数。',
-      confirmText: '确认结束',
-      success: (res) => {
-        this._finishModal = false
-        if (!res.confirm || this._writeBusy || this.data.finishing) return
-        this.setData({ finishing: true })
-        const completionKey = session.session_id + ':complete'
-        this._writeBusy = true
-        let flush = Promise.resolve()
-        Object.keys(this.data.pending).forEach((sid) => { flush = flush.then(() => this.saveSet(sid)) })
-        flush.then(() => trainingApi.finalizeSession(app, session.session_id, {
-          completionKey,
-          baseRevision: this.data.session.revision,
-          share: false,
-          actorRole: 'student'
-        }))
-          .then((resp) => {
-            this._writeBusy = false
-            const drafts = app.globalData.drafts || {}
-            delete drafts[this.draftKey(session)]
-            app.persist()
-            this.setData({
-              finishing: false,
-              session: null,
-              pending: {},
-              focusView: null,
-              nextHint: null,
-              activeSid: '',
-              activeGroup: null,
-              lockedExerciseId: '',
-              phase: 'picker',
-              justCompleted: false
-            })
-            const idem = resp.data.idempotent ? '\n（幂等：未重复计数）' : ''
-            const reward = resp.data.reward
-            let rewardLine = ''
-            if (reward && reward.awarded) rewardLine = '\n本次获得 ' + reward.points + ' 积分。'
-            else if (reward && reward.already) rewardLine = '\n这笔训练的积分已领取。'
-            if (reward && reward.achievements && reward.achievements.length) {
-              rewardLine += '\n新成就：' + reward.achievements.map((item) => item.title).join('、')
-            }
-            wx.showModal({
-              title: '训练已保存',
-              content:
-                '完成 ' +
-                resp.data.session.done_sets +
-                ' 组。' +
-                idem +
-                rewardLine +
-                (resp.data.next_plan ? '\n已生成下次计划草稿（规则复制，未自动加量）。' : ''),
-              showCancel: false,
-              success: () => this.reload()
-            })
+      confirmText: '确认结束'
+    }).then((res) => {
+      this._finishModal = false
+      if (!res.confirm || this._writeBusy || this.data.finishing) return
+      this.setData({ finishing: true })
+      const completionKey = session.session_id + ':complete'
+      this._writeBusy = true
+      let flush = Promise.resolve()
+      Object.keys(this.data.pending).forEach((sid) => { flush = flush.then(() => this.saveSet(sid)) })
+      flush.then(() => trainingApi.finalizeSession(app, session.session_id, {
+        completionKey,
+        baseRevision: this.data.session.revision,
+        share: false,
+        actorRole: 'student'
+      }))
+        .then((resp) => {
+          this._writeBusy = false
+          const drafts = app.globalData.drafts || {}
+          delete drafts[this.draftKey(session)]
+          app.persist()
+          this.setData({
+            finishing: false,
+            session: null,
+            pending: {},
+            focusView: null,
+            nextHint: null,
+            activeSid: '',
+            activeGroup: null,
+            lockedExerciseId: '',
+            phase: 'picker',
+            justCompleted: false
           })
-          .catch((err) => {
-            this._writeBusy = false
-            this.setData({ finishing: false })
-            app.toast((err && err.message) || '结束失败')
-          })
-      },
-      fail: () => { this._finishModal = false }
+          const idem = resp.data.idempotent ? '\n（幂等：未重复计数）' : ''
+          const reward = resp.data.reward
+          let rewardLine = ''
+          if (reward && reward.awarded) rewardLine = '\n本次获得 ' + reward.points + ' 积分。'
+          else if (reward && reward.already) rewardLine = '\n这笔训练的积分已领取。'
+          if (reward && reward.achievements && reward.achievements.length) {
+            rewardLine += '\n新成就：' + reward.achievements.map((item) => item.title).join('、')
+          }
+          return dialog.alert({
+            title: '训练已保存',
+            content:
+              '完成 ' +
+              resp.data.session.done_sets +
+              ' 组。' +
+              idem +
+              rewardLine +
+              (resp.data.next_plan ? '\n已生成下次计划草稿（规则复制，未自动加量）。' : '')
+          }).then(() => this.reload())
+        })
+        .catch((err) => {
+          this._writeBusy = false
+          this.setData({ finishing: false })
+          app.toast((err && err.message) || '结束失败')
+        })
     })
   },
 
@@ -1030,42 +1027,41 @@ Page({
     this.closeRest(true)
     this._abandonModal = true
     const app = getApp()
-    wx.showModal({
+    dialog.confirm({
       title: '放弃本次',
       content: '不计训练次数，可重新从计划开始。',
       confirmText: '放弃',
-      success: (res) => {
-        this._abandonModal = false
-        if (!res.confirm || this._writeBusy || this.data.finishing) return
-        this._writeBusy = true
-        this.setData({ savingSet: true })
-        trainingApi
-          .abandonSession(app, this.data.session.session_id)
-          .then(() => {
-            const drafts = app.globalData.drafts || {}
-            delete drafts[this.draftKey(this.data.session)]
-            app.persist()
-            this._writeBusy = false
-            this.setData({
-              session: null,
-              pending: {},
-              savingSet: false,
-              focusView: null,
-              nextHint: null,
-              activeSid: '',
-              activeGroup: null,
-              lockedExerciseId: '',
-              phase: 'picker',
-              justCompleted: false
-            })
-            this.reload()
+      danger: true
+    }).then((res) => {
+      this._abandonModal = false
+      if (!res.confirm || this._writeBusy || this.data.finishing) return
+      this._writeBusy = true
+      this.setData({ savingSet: true })
+      trainingApi
+        .abandonSession(app, this.data.session.session_id)
+        .then(() => {
+          const drafts = app.globalData.drafts || {}
+          delete drafts[this.draftKey(this.data.session)]
+          app.persist()
+          this._writeBusy = false
+          this.setData({
+            session: null,
+            pending: {},
+            savingSet: false,
+            focusView: null,
+            nextHint: null,
+            activeSid: '',
+            activeGroup: null,
+            lockedExerciseId: '',
+            phase: 'picker',
+            justCompleted: false
           })
-          .catch((err) => {
-            this._writeBusy = false
-            this.setData({ savingSet: false, saveError: err.message || '放弃失败' })
-          })
-      },
-      fail: () => { this._abandonModal = false }
+          this.reload()
+        })
+        .catch((err) => {
+          this._writeBusy = false
+          this.setData({ savingSet: false, saveError: err.message || '放弃失败' })
+        })
     })
   }
 })

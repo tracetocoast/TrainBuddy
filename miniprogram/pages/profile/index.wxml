@@ -83,4 +83,5 @@
   <view class="head"><view class="head-title">更多</view></view>
   <view class="card menu" bindtap="goPrivacy">隐私与授权管理</view>
   <view class="card menu" bindtap="onLogout">退出登录</view>
+  <ui-dialog id="ui-dialog" />
 </view>

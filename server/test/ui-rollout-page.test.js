@@ -24,7 +24,8 @@ function setup(role = 'student', overrides = {}) {
   const booking = { listBookings: async (app, query) => { calls.push(query.dateKey ? 'today-bookings':'bookings'); return {data:[]} }, statusLabel:value => value, ...overrides.booking }
   const growth = { getSummary:async () => {calls.push('growth');return {data:{sessionCount:2,trainingDays:2,planCompletionRate:50,empty:{volume:false},volumeKg:400}}}, ...overrides.growth }
   const quotes = require('../../miniprogram/utils/quotes')
-  const dependencies = {'../../utils/role':{syncRoleBar(p){p.setData({role:app.globalData.role,canSwitchCoach:app.globalData.role==='coach'})},goProfile(){}},'../../utils/guard':{requireLogin:()=>true},'../../utils/permission':{canActivateRole:()=>role==='coach'},'../../utils/time':time,'../../utils/homePresenter':{trainingOverview,upcoming},'../../utils/quotes':quotes,'../../services/bindingApi':binding,'../../services/bookingApi':booking,'../../services/growthApi':growth,'../../services/trainingApi':training}
+  const dialog = { alert(){return Promise.resolve({confirm:true})}, confirm(){return Promise.resolve({confirm:true})}, prompt(){return Promise.resolve({confirm:true,content:''})}, actionSheet(){return Promise.resolve({tapIndex:0})} }
+  const dependencies = {'../../utils/role':{syncRoleBar(p){p.setData({role:app.globalData.role,canSwitchCoach:app.globalData.role==='coach'})},goProfile(){}},'../../utils/guard':{requireLogin:()=>true},'../../utils/permission':{canActivateRole:()=>role==='coach'},'../../utils/time':time,'../../utils/homePresenter':{trainingOverview,upcoming},'../../utils/quotes':quotes,'../../services/bindingApi':binding,'../../services/bookingApi':booking,'../../services/growthApi':growth,'../../services/trainingApi':training,'../../utils/interaction':{reducedMotion(){return false}},'../../utils/dialog':dialog}
   vm.runInNewContext(fs.readFileSync(path.join(root,'pages/home/index.js'),'utf8'),{Page:p=>{page=p},getApp:()=>app,wx:{},require:id=>{if(!(id in dependencies))throw Error(id);return dependencies[id]}})
   page.setData = function(values){Object.assign(this.data,values)}
   return {page,app,calls}
@@ -183,15 +184,19 @@ test('coach record composer keeps typed text while voice handlers exist',()=>{
   assert.equal(page.data.textInput,'卧推 50kg 5次 3组 已编辑')
 })
 test('coach sync serializes set completion and finalizes the revision actually returned by API',async()=>{
-  let page, modal, writes=0, finalizations=0
-  const initial={session_id:'c-session',revision:1,exercises:[{sets:[{id:'a',state:'pending'},{id:'b',state:'pending'}]}]}
+  let page, writes=0, finalizations=0
+  const initial={session_id:'c-session',revision:1,exercises:[{sets:[{id:'a',state:'done'},{id:'b',state:'done'}]}]}
   const api={
     EXERCISE_LIBRARY:[],async updateActualSet(){writes++;return {data:{...initial,revision:1+writes}}},
     async finalizeSession(app,id,opts){finalizations++;assert.equal(opts.baseRevision,3);return {data:{session:{...initial,status:'completed',revision:4}}}}
   }
-  vm.runInNewContext(fs.readFileSync(path.join(root,'pages/record/index.js'),'utf8'),{Page:p=>{page=p},require:id=>id.includes('trainingApi')?api:{},getApp:()=>({toast(){}}),wx:{showModal(options){modal=options}}})
-  page.setData=function(values){Object.assign(this.data,values)};page.setData({session:initial})
-  page.onFinalize();page.onFinalize();modal.success({confirm:true})
-  await new Promise(resolve=>setImmediate(resolve))
+  const dialog={confirm(){return Promise.resolve({confirm:true})},alert(){return Promise.resolve({confirm:true})}}
+  const load=(id)=>id.endsWith('trainingApi')?api:id.endsWith('dialog')?dialog:id.endsWith('speechComposer')?{createSpeechComposer(){return{}},MOCK_DEMO:{}}:id.endsWith('interaction')?{reducedMotion(){return false}}:{}
+  vm.runInNewContext(fs.readFileSync(path.join(root,'pages/record/index.js'),'utf8'),{Page:p=>{page=p},require:load,getApp:()=>({toast(){}}),wx:{}})
+  page.setData=function(values){Object.assign(this.data,values)};page.setData({session:initial,student:'学员'})
+  page._pendingWrites={'set:a':()=>api.updateActualSet(),'set:b':()=>api.updateActualSet()}
+  await page.onFinalize()
+  page.onFinalize()
+  for(let n=0;n<30&&finalizations===0;n++) await new Promise(resolve=>setImmediate(resolve))
   assert.equal(writes,2);assert.equal(finalizations,1);assert.equal(page.data.syncing,false)
 })

@@ -98,8 +98,9 @@
     </view>
     <view class="card sub" wx:if="{{!changeLoading && !changeError && !changeSlots.length}}">该日暂无空档</view>
   </block>
+  <ui-dialog id="ui-dialog" />
 </view>
 
-<view class="page page-solo" wx:else>
+<view class="page page-solo {{skinClass}}" wx:else>
   <view class="card sub">预约不存在或无权查看</view>
 </view>

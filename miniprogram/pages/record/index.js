@@ -6,6 +6,7 @@ const trainingApi = require('../../services/trainingApi')
 const voiceApi = require('../../services/voiceApi')
 const { createSpeechComposer, MOCK_DEMO } = require('../../utils/speechComposer')
 const interaction = require('../../utils/interaction')
+const dialog = require('../../utils/dialog')
 
 Page({
   data: {
@@ -736,55 +737,55 @@ Page({
     }
     if (session.exercises.some(ex => (ex.sets || []).some(set => set.state === 'pending'))) { app.toast('请先逐组确认完成或未做，不会自动推断执行状态'); this.setData({recordStage:'edit'}); return }
     this._finalizeModal = true
-    wx.showModal({
+    dialog.confirm({
       title: '确认并同步',
       content:
         '将发布当前训练报告和公开建议给' + this.data.student + '，私人备注不共享。下次计划仅生成草稿。',
-      confirmText: '确认同步',
-      success: (res) => {
-        this._finalizeModal = false
-        if (!res.confirm) return
-        this.setData({ syncing: true, syncError: '' })
-        Promise.resolve()
-          .then(() =>
-            trainingApi.finalizeSession(app, session.session_id, {
-              completionKey: session.session_id + ':coach_sync',
-              share: true,
-              actorRole: 'coach',
-              baseRevision: this.data.session.revision
-            })
-          )
-          .then((resp) => {
-            this.setData({
-              syncing: false,
-              session: resp.data.session,
-              nextPlanId: (resp.data.next_plan && resp.data.next_plan.plan_id) || ''
-            })
-            const tip = resp.data.next_plan_error
-              ? resp.data.next_plan_error
-              : resp.data.next_plan
-                ? '训练表已同步，下次计划草稿已生成。'
-                : '训练表已同步。'
-            wx.showModal({
-              title: resp.data.idempotent ? '已同步（幂等）' : '同步成功',
-              content: tip,
-              confirmText: resp.data.next_plan ? '编辑下次计划' : '完成',
-              showCancel: !!resp.data.next_plan,
-              cancelText: '稍后',
-              success: (r) => {
-                if (r.confirm && resp.data.next_plan) {
-                  wx.navigateTo({
-                    url: '/pages/plan-edit/index?id=' + resp.data.next_plan.plan_id
-                  })
-                }
-              }
-            })
+      confirmText: '确认同步'
+    }).then((res) => {
+      this._finalizeModal = false
+      if (!res.confirm) return
+      this.setData({ syncing: true, syncError: '' })
+      Promise.resolve()
+        .then(() =>
+          trainingApi.finalizeSession(app, session.session_id, {
+            completionKey: session.session_id + ':coach_sync',
+            share: true,
+            actorRole: 'coach',
+            baseRevision: this.data.session.revision
           })
-          .catch((err) => {
-            this.setData({ syncing: false, syncError: (err && err.message) || '同步失败，请重试' })
-            app.toast((err && err.message) || '同步失败')
+        )
+        .then((resp) => {
+          this.setData({
+            syncing: false,
+            session: resp.data.session,
+            nextPlanId: (resp.data.next_plan && resp.data.next_plan.plan_id) || ''
           })
-      }, fail: () => { this._finalizeModal = false }
+          const tip = resp.data.next_plan_error
+            ? resp.data.next_plan_error
+            : resp.data.next_plan
+              ? '训练表已同步，下次计划草稿已生成。'
+              : '训练表已同步。'
+          const done = {
+            title: resp.data.idempotent ? '已同步（幂等）' : '同步成功',
+            content: tip,
+            confirmText: resp.data.next_plan ? '编辑下次计划' : '完成'
+          }
+          const follow = resp.data.next_plan
+            ? dialog.confirm(Object.assign({ cancelText: '稍后' }, done))
+            : dialog.alert(done)
+          return follow.then((r) => {
+            if (r.confirm && resp.data.next_plan) {
+              wx.navigateTo({
+                url: '/pages/plan-edit/index?id=' + resp.data.next_plan.plan_id
+              })
+            }
+          })
+        })
+        .catch((err) => {
+          this.setData({ syncing: false, syncError: (err && err.message) || '同步失败，请重试' })
+          app.toast((err && err.message) || '同步失败')
+        })
     })
   },
 

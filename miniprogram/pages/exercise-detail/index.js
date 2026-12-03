@@ -1,6 +1,7 @@
 const { requireLogin } = require('../../utils/guard')
 const exerciseApi = require('../../services/exerciseApi')
 const trainingApi = require('../../services/trainingApi')
+const dialog = require('../../utils/dialog')
 
 Page({
   data: { ex: null, adding: false },
@@ -42,16 +43,15 @@ Page({
       .then((res) => {
         this.addKey = null
         this.setData({ adding: false })
-        wx.showModal({
+        dialog.confirm({
           title: '已加入计划草稿',
           content: '不会覆盖已发布版本。可在计划页编辑后发布。',
-          confirmText: '去编辑',
-          success: (r) => {
-            if (r.confirm) {
-              wx.navigateTo({
-                url: '/pages/plan-edit/index?id=' + res.data.plan_id
-              })
-            }
+          confirmText: '去编辑'
+        }).then((r) => {
+          if (r.confirm) {
+            wx.navigateTo({
+              url: '/pages/plan-edit/index?id=' + res.data.plan_id
+            })
           }
         })
       })

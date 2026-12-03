@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "绑定教练",
-  "usingComponents": {}
+  "usingComponents": {
+    "ui-dialog": "/components/ui-dialog/index"
+  }
 }

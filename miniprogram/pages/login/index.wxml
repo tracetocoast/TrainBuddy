@@ -39,4 +39,5 @@
   </view>
 
   <view class="sub foot-note">请勿在体验环境填写真实敏感信息</view>
+  <ui-dialog id="ui-dialog" />
 </view>

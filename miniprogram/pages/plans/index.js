@@ -1,6 +1,7 @@
 const { requireLogin } = require('../../utils/guard')
 const trainingApi = require('../../services/trainingApi')
 const planSchedule = require('../../utils/planSchedule')
+const dialog = require('../../utils/dialog')
 
 const ACTION_RPX = 208
 const FILTERS = [
@@ -152,20 +153,16 @@ Page({
     const id = e.currentTarget.dataset.id
     const title = e.currentTarget.dataset.title || '该计划'
     this._deleteModal = true
-    wx.showModal({
+    dialog.confirm({
       title: '删除训练计划',
       content: '确定删除「' + title + '」吗？删除后无法恢复。',
       confirmText: '删除',
-      confirmColor: '#b42332',
       cancelText: '取消',
-      success: (res) => {
-        this._deleteModal = false
-        if (!res.confirm) return
-        this.deletePlan(id)
-      },
-      fail: () => {
-        this._deleteModal = false
-      }
+      danger: true
+    }).then((res) => {
+      this._deleteModal = false
+      if (!res.confirm) return
+      this.deletePlan(id)
     })
   },
 

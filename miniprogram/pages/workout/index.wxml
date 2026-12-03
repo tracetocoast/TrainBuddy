@@ -149,4 +149,5 @@
     </block>
   </block>
   <bottom-nav active="workout" />
+  <ui-dialog id="ui-dialog" />
 </view>

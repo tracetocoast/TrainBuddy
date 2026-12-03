@@ -3,6 +3,7 @@ const { requireLogin } = require('../../utils/guard')
 const aiApi = require('../../services/aiApi')
 const config = require('../../config')
 const interaction = require('../../utils/interaction')
+const dialog = require('../../utils/dialog')
 
 const CONCLUSION_LABEL = {
   no_obvious: '未见明显特征',
@@ -320,11 +321,10 @@ Page({
 
     const mode = this.data.mode
     if (mode === 'real' && !this.data.realProviderReady) {
-      wx.showModal({
+      dialog.alert({
         title: '能力未接入',
         content:
-          '真实体态分析尚未配置供应商。不会显示成功结果。可切换「演示」查看流程，或配置豆包视觉接入点。',
-        showCancel: false
+          '真实体态分析尚未配置供应商。不会显示成功结果。可切换「演示」查看流程，或配置豆包视觉接入点。'
       })
     }
 
@@ -371,19 +371,17 @@ Page({
       })
 
       if (task.status === 'need_retake') {
-        wx.showModal({
+        dialog.alert({
           title: '需要重拍',
-          content: this.postureFailText(task) || '请补充侧面或改善拍摄条件，不返回默认正常报告',
-          showCancel: false
+          content: this.postureFailText(task) || '请补充侧面或改善拍摄条件，不返回默认正常报告'
         })
         return
       }
 
       if (task.status === 'failed') {
-        wx.showModal({
+        dialog.alert({
           title: '任务未成功',
-          content: (task.error && task.error.message) || '分析失败',
-          showCancel: false
+          content: (task.error && task.error.message) || '分析失败'
         })
         return
       }
@@ -408,10 +406,9 @@ Page({
         postureTaskTone: 'err',
         postureFailReason: (e && e.message) || '无法创建任务'
       })
-      wx.showModal({
+      dialog.alert({
         title: '提交失败',
-        content: (e && e.message) || '无法创建任务',
-        showCancel: false
+        content: (e && e.message) || '无法创建任务'
       })
     } finally {
       this.setData({ busy: false })
@@ -523,10 +520,9 @@ Page({
         this.data.providerInfo.goal_image &&
         this.data.providerInfo.goal_image.configured
       if (!goalReady && !this.data.realProviderReady) {
-        wx.showModal({
+        dialog.alert({
           title: '能力未接入',
-          content: '请配置 MINIMAX_API_KEY 后重启 API，或切换演示模式。',
-          showCancel: false
+          content: '请配置 MINIMAX_API_KEY 后重启 API，或切换演示模式。'
         })
         return
       }
@@ -628,10 +624,9 @@ Page({
       this.setData({ goalGroup: this.presentGoalGroup(group) })
 
       if (task.status === 'failed') {
-        wx.showModal({
+        dialog.alert({
           title: '目标图未成功',
-          content: (task.error && task.error.message) || '生成失败',
-          showCancel: false
+          content: (task.error && task.error.message) || '生成失败'
         })
       } else if (task.status === 'partial') {
         app.toast('部分节点成功，可单独重试或对比查看')
@@ -639,10 +634,9 @@ Page({
         app.toast(mode === 'demo' ? '演示目标图已生成' : '目标预览已生成，可点击对比查看')
       }
     } catch (e) {
-      wx.showModal({
+      dialog.alert({
         title: '提交失败',
-        content: (e && e.message) || '无法创建目标任务',
-        showCancel: false
+        content: (e && e.message) || '无法创建目标任务'
       })
     } finally {
       this.setData({ goalGenerating: false })
@@ -732,22 +726,20 @@ Page({
       await this.ensureAlbumAuth()
       const filePath = await this.materializeImageFile(preview)
       await this.saveImageToAlbum(filePath)
-      wx.showModal({
+      dialog.alert({
         title: '已保存到相册',
         content:
-          '目标预览图已写入手机相册。\n该图为 AI 模拟视觉参考，不代表真实训练效果。\n分享前请确认接收人与用途范围。',
-        showCancel: false
+          '目标预览图已写入手机相册。\n该图为 AI 模拟视觉参考，不代表真实训练效果。\n分享前请确认接收人与用途范围。'
       })
     } catch (err) {
       const msg = (err && err.message) || '导出失败'
       if (err && err.code === 'AUTH_DENIED') {
-        wx.showModal({
+        dialog.confirm({
           title: '需要相册权限',
           content: '请在设置中允许「添加到相册」后再试。',
-          confirmText: '去设置',
-          success: (r) => {
-            if (r.confirm) wx.openSetting({})
-          }
+          confirmText: '去设置'
+        }).then((r) => {
+          if (r.confirm) wx.openSetting({})
         })
       } else {
         app.toast(msg)
@@ -866,10 +858,9 @@ Page({
       }
       this.loadConsultations()
     } catch (e) {
-      wx.showModal({
+      dialog.alert({
         title: '咨询未创建',
-        content: (e && e.message) || '请先绑定教练',
-        showCancel: false
+        content: (e && e.message) || '请先绑定教练'
       })
     } finally {
       this.setData({ busy: false })
@@ -905,13 +896,12 @@ Page({
   },
 
   onOpenApiHint() {
-    wx.showModal({
+    dialog.alert({
       title: '运行说明',
       content:
         'API: ' +
         config.API_BASE_URL +
-        '\n演示与真实任务隔离；真实通道默认 AI_PROVIDER=unavailable，不得伪造成功。无 82 分总分。',
-      showCancel: false
+        '\n演示与真实任务隔离；真实通道默认 AI_PROVIDER=unavailable，不得伪造成功。无 82 分总分。'
     })
   }
 })

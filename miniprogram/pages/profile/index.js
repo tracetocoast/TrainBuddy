@@ -7,6 +7,7 @@ const theme = require('../../utils/theme')
 const interaction = require('../../utils/interaction')
 const bindingApi = require('../../services/bindingApi')
 const authApi = require('../../services/authApi')
+const dialog = require('../../utils/dialog')
 
 Page({
   data: {
@@ -152,10 +153,9 @@ Page({
 
   onApplyCoach() {
     authApi.applyCoachRole().then((res) => {
-      wx.showModal({
+      dialog.alert({
         title: '申请已提交',
-        content: res.message,
-        showCancel: false
+        content: res.message
       })
     })
   },
@@ -174,21 +174,21 @@ Page({
     const app = getApp()
     const binding = this.data.primaryBinding
     if (!binding) return
-    wx.showModal({
+    dialog.confirm({
       title: '确认解绑',
       content:
         '解绑后教练将立即失去健康内容与照片访问权限。你仍保留本人历史记录。',
       confirmText: '解绑',
-      success: (res) => {
-        if (!res.confirm) return
-        bindingApi
-          .unbind(app, binding.id, app.globalData.session.user.userId)
-          .then(() => {
-            app.toast('已解绑')
-            this.refresh()
-          })
-          .catch((err) => app.toast((err && err.message) || '解绑失败'))
-      }
+      danger: true
+    }).then((res) => {
+      if (!res.confirm) return
+      bindingApi
+        .unbind(app, binding.id, app.globalData.session.user.userId)
+        .then(() => {
+          app.toast('已解绑')
+          this.refresh()
+        })
+        .catch((err) => app.toast((err && err.message) || '解绑失败'))
     })
   },
 
@@ -206,17 +206,15 @@ Page({
         purpose: 'raw_photo'
       })
       .then((r) => {
-        wx.showModal({
+        dialog.alert({
           title: '仍可访问（异常）',
-          content: '拿到 URL：' + r.url,
-          showCancel: false
+          content: '拿到 URL：' + r.url
         })
       })
       .catch((err) => {
-        wx.showModal({
+        dialog.alert({
           title: 'AC33 通过',
-          content: (err && err.code ? err.code + ' · ' : '') + ((err && err.message) || '拒绝访问'),
-          showCancel: false
+          content: (err && err.code ? err.code + ' · ' : '') + ((err && err.message) || '拒绝访问')
         })
       })
   },

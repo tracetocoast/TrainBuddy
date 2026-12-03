@@ -16,4 +16,5 @@
     <view class="sub" wx:if="{{item.fulfillment_type === 'nutrition_scan'}}">识别是否可用取决于服务配置，未开通时不能实际识别。</view>
     <button class="primary" data-sku="{{item.sku}}" bindtap="onRedeem" disabled="{{busy || available < item.points_price}}">{{available < item.points_price ? '积分不足' : '兑换'}}</button>
   </view>
+  <ui-dialog id="ui-dialog" />
 </view>

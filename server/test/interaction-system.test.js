@@ -11,20 +11,28 @@ function setup(name, api = {}) {
   let page
   const app = { globalData: { role: 'student', session: { user: { userId: 's1', displayName: '测试' } }, drafts: {} }, persist() {}, toast() {} }
   const modals = []
-  const wx = { showModal(opts) { modals.push(opts) }, pageScrollTo() {}, navigateTo() {} }
+  const present = (opts) => new Promise((resolve) => {
+    const finish = (res) => resolve(Object.assign({ confirm: false, tapIndex: -1, content: '' }, res || {}))
+    const entry = Object.assign({}, opts, { success: finish })
+    modals.push(entry)
+    if (opts && opts.mode === 'alert') queueMicrotask(() => finish({ confirm: true }))
+  })
+  const dialog = { alert: present, confirm: present, prompt: present, actionSheet: present }
+  const wx = { pageScrollTo() {}, navigateTo() {}, getStorageSync() { return null } }
   const deps = {
     '../../utils/guard': { requireLogin: () => true }, '../../utils/role': { syncRoleBar() {} },
     '../../utils/interaction': interaction, '../../services/trainingApi': api,
     '../../services/bookingApi': api, '../../services/bindingApi': api,
     '../../utils/time': require('../../miniprogram/utils/time'),
     '../../utils/scheduleConfig': require('../../miniprogram/utils/scheduleConfig'),
-    '../../utils/planSchedule': require('../../miniprogram/utils/planSchedule')
+    '../../utils/planSchedule': require('../../miniprogram/utils/planSchedule'),
+    '../../utils/dialog': dialog
   }
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../miniprogram/pages', name, 'index.js'), 'utf8'), {
     Page(p) { page = p }, setInterval: () => 1, clearInterval() {}, wx, getApp: () => app, require: id => { if (!(id in deps)) throw Error(id); return deps[id] }
   })
   page.setData = function (data) { Object.assign(this.data, data) }
-  return { page, app, modals, wx }
+  return { page, app, modals, wx, dialog }
 }
 function session() { return { session_id: 'session1', revision: 1, status: 'in_progress', exercises: [{ id: 'ex1', sets: [
   { id: 'a', state: 'pending', actualWeight: 50, actualReps: 5 },
@@ -158,7 +166,9 @@ test('finish flushes drafts sequentially and finalizes with latest returned revi
   const order = [], current = session()
   const ctx = setup('workout', {
     async updateActualSet(app, id, sid, patch) { order.push(sid); Object.assign(current.exercises[0].sets.find(s => s.id === sid), patch); current.revision++; return { data: clone(current) } },
-    async finalizeSession(app, id, opts) { order.push('finish'); assert.equal(opts.baseRevision, 3); return { data: { session: { done_sets: 0 } } } }
+    async finalizeSession(app, id, opts) { order.push('finish'); assert.equal(opts.baseRevision, 3); return { data: { session: { done_sets: 0 } } } },
+    async listSessions() { return { data: [] } },
+    async listPlansForStudent() { return { data: [] } }
   }), p = ctx.page
   p.applySession(session(), true)
   p.onStartSelectedExercise()
@@ -177,7 +187,7 @@ test('plan duplication regenerates all identifiers and sorting keeps set paramet
   p.onDuplicateSet(event({ ei: 0, si: 0 })); assert.equal(p.data.exercises[0].sets.length, 3)
   assert.equal(p.data.exercises[0].sets[0].actualWeight, 50)
 })
-test('group count is bounded, copies last targets and requires confirmation before truncating', () => {
+test('group count is bounded, copies last targets and requires confirmation before truncating', async () => {
   const { page: p, modals } = setup('plan-edit', { EXERCISE_LIBRARY: [] })
   p.onLoad({ id: 'p1' }); p.applyPlan({ can_edit: true, student_id: 's1', latest_draft: { version: 1, revision: 1, exercises: [{ id: 'e', sets: [{ id: 's', targetWeight: 52.5, targetReps: 8 }] }] } })
   p.onGroupCount(event({ ei: 0 }, 31)); assert.equal(p.data.exercises[0].sets.length, 1)
@@ -185,8 +195,8 @@ test('group count is bounded, copies last targets and requires confirmation befo
   assert.equal(p.data.exercises[0].sets[3].targetWeight, 52.5)
   assert.equal(new Set(p.data.exercises[0].sets.map(s => s.id)).size, 4)
   p.onGroupCount(event({ ei: 0 }, 2)); assert.equal(p.data.exercises[0].sets.length, 4)
-  modals[0].success({ confirm: false }); assert.equal(p.data.exercises[0].sets.length, 4)
-  p.onGroupCount(event({ ei: 0 }, 2)); modals[1].success({ confirm: true })
+  modals[0].success({ confirm: false }); await tick(); assert.equal(p.data.exercises[0].sets.length, 4)
+  p.onGroupCount(event({ ei: 0 }, 2)); modals[1].success({ confirm: true }); await tick()
   assert.equal(p.data.exercises[0].sets.length, 2)
 })
 test('drag sorts by nearest visible row and retains accessible up/down fallback', () => {

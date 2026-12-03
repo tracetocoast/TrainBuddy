@@ -243,4 +243,5 @@
     </block>
   </block>
 <bottom-nav active="{{role === 'coach' ? 'booking' : 'home'}}" />
+  <ui-dialog id="ui-dialog" />
 </view>

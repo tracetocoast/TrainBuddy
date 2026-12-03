@@ -158,6 +158,7 @@ module.exports.end = end
   <view class="card sub" wx:if="{{isCoach && !studentId && !loading}}">先从学员列表进入一位学员，再为该学员新建计划。</view>
 
   <button class="primary" style="width:100%;margin-top:20rpx" bindtap="onCreatePlan" wx:if="{{canCreate}}" disabled="{{creating}}" loading="{{creating}}">新建训练计划</button>
+  <ui-dialog id="ui-dialog" />
 </view>
 
 <template name="planBody">

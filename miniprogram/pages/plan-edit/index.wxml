@@ -257,4 +257,5 @@ module.exports.end = end
       <view class="sub">用加减和滑条设置，不用键盘输入。</view>
     </view>
   </block>
+  <ui-dialog id="ui-dialog" />
 </view>

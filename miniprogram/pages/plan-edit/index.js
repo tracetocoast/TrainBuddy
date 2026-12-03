@@ -1,6 +1,7 @@
 const { requireLogin } = require('../../utils/guard')
 const trainingApi = require('../../services/trainingApi')
 const interaction = require('../../utils/interaction')
+const dialog = require('../../utils/dialog')
 const clone = value => JSON.parse(JSON.stringify(value))
 const uid = prefix => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
 
@@ -401,14 +402,14 @@ Page({
     const ei = Number(e.currentTarget.dataset.ei), count = Number(e.detail.value), sets = this.data.exercises[ei].sets
     if (!Number.isInteger(count) || count < 1 || count > 30 || count === sets.length) return
     if (count < sets.length) {
-      wx.showModal({ title: '减少训练组？', content: '将移除最后 ' + (sets.length - count) + ' 组目标。取消会保留原组数。', success: res => {
+      dialog.confirm({ title: '减少训练组？', content: '将移除最后 ' + (sets.length - count) + ' 组目标。取消会保留原组数。' }).then(res => {
         if (!res.confirm || !this.editable()) {
           const control = this.selectComponent && this.selectComponent('#group-count')
           if (control) control.reset()
           return
         }
         const exercises = clone(this.data.exercises); exercises[ei].sets = exercises[ei].sets.slice(0, count); this.change({ exercises })
-      } }); return
+      }); return
     }
     const exercises = clone(this.data.exercises), next = exercises[ei].sets
     const first = next[0] || {}
@@ -643,7 +644,7 @@ Page({
   onSaveMeta() { return this.save(false) },
   onPublish() {
     if (!this.editable()) return
-    wx.showModal({ title: '确认发布计划', content: '将保存全部动作与组参数，再发布新版本。已开始的训练仍保留旧快照。', success: result => { if (result.confirm) this.save(true) } })
+    dialog.confirm({ title: '确认发布计划', content: '将保存全部动作与组参数，再发布新版本。已开始的训练仍保留旧快照。' }).then(result => { if (result.confirm) this.save(true) })
   },
-  onReload() { wx.showModal({ title: '重新载入云端版本？', content: '本页尚未保存的修改将被放弃。', success: result => { if (result.confirm) { this.setData({ changed: false }); if (this.data.plan) this.clearCache(); this.reload(true) } } }) }
+  onReload() { dialog.confirm({ title: '重新载入云端版本？', content: '本页尚未保存的修改将被放弃。' }).then(result => { if (result.confirm) { this.setData({ changed: false }); if (this.data.plan) this.clearCache(); this.reload(true) } }) }
 })

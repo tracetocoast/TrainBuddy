@@ -1,6 +1,7 @@
 const authApi = require('../../services/authApi')
 const { loginMock, loginWithWeChat } = require('../../utils/session')
 const { isLoggedIn } = require('../../utils/permission')
+const dialog = require('../../utils/dialog')
 
 Page({
   data: {
@@ -58,23 +59,21 @@ Page({
         const code = err && err.code
         const msg = (err && err.message) || '登录失败'
         if (code === 'NETWORK') {
-          wx.showModal({
+          dialog.alert({
             title: '连不上 API',
             content:
               msg +
-              '\n\n请在项目 server 目录执行 npm start，并在开发者工具勾选「不校验合法域名」。',
-            showCancel: false
+              '\n\n请在项目 server 目录执行 npm start，并在开发者工具勾选「不校验合法域名」。'
           })
           return
         }
-        wx.showModal({
+        dialog.alert({
           title: code === 'ROLE_NOT_GRANTED' ? '无法获取角色' : '登录失败',
           content:
             msg +
             (err && err.grantedRoles
               ? '\n已授予：' + err.grantedRoles.join('、')
-              : ''),
-          showCancel: false
+              : '')
         })
       })
   },
@@ -90,21 +89,19 @@ Page({
       .catch((err) => {
         const code = (err && err.code) || ''
         if (code === 'WECHAT_LOGIN_NOT_CONFIGURED') {
-          wx.showModal({
+          dialog.alert({
             title: '微信登录未配置',
             content:
-              '请在 server/.env 填写 WECHAT_APPID 与 WECHAT_APPSECRET（与小程序 AppID 一致），重启 API 后再试。当前可用上方演示账号。',
-            showCancel: false
+              '请在 server/.env 填写 WECHAT_APPID 与 WECHAT_APPSECRET（与小程序 AppID 一致），重启 API 后再试。当前可用上方演示账号。'
           })
           return
         }
         if (code === 'NETWORK') {
-          wx.showModal({
+          dialog.alert({
             title: '连不上 API',
             content:
               (err && err.message) ||
-              '请启动 API（npm start），开发者工具勾选「不校验合法域名」。',
-            showCancel: false
+              '请启动 API（npm start），开发者工具勾选「不校验合法域名」。'
           })
           return
         }

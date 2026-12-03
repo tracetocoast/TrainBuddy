@@ -230,10 +230,24 @@
 .slot-btn-open {
   border-color: var(--green-strong);
 }
-.slot-btn-off {
-  opacity: 0.55;
-  background: var(--tint-1);
+.slot-btn[disabled] {
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+}
+.slot-btn-off,
+.slot-btn-off[disabled] {
+  opacity: 1;
+  background: var(--disabled-bg) !important;
+  border-color: var(--disabled-line) !important;
   border-style: dashed;
+  color: var(--disabled-ink) !important;
+}
+.slot-btn-off .slot-btn-time,
+.slot-btn-off .slot-btn-name {
+  color: var(--disabled-ink);
+}
+.slot-btn-off .slot-btn-sub {
+  color: var(--muted-2);
 }
 .slot-btn-on {
   border-color: var(--accent);
@@ -499,15 +513,32 @@
   border-color: var(--accent);
   box-shadow: none;
 }
-.skin-dark .slot-btn-off {
+.skin-dark .slot-btn[disabled] {
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+}
+.skin-dark .slot-btn-on[disabled] {
+  background: var(--mint-3) !important;
+  color: var(--ink) !important;
+}
+.skin-dark .slot-btn-off,
+.skin-dark .slot-btn-off[disabled] {
   opacity: 1;
-  background: var(--paper);
-  border-color: var(--line);
+  background: var(--disabled-bg) !important;
+  border-color: var(--disabled-line) !important;
   border-style: dashed;
+  color: var(--disabled-ink) !important;
+}
+.skin-dark .slot-btn-off .slot-btn-time,
+.skin-dark .slot-btn-off .slot-btn-name {
+  color: var(--ink-2);
+}
+.skin-dark .slot-btn-off .slot-btn-sub {
+  color: var(--muted-2);
 }
 .skin-dark .slot-btn-off .slot-btn-mark {
   background: var(--tint-2);
-  color: var(--muted-2);
+  color: var(--muted);
 }
 .skin-dark .bk-summary .submit {
   background: var(--accent) !important;

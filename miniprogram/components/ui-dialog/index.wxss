@@ -1,0 +1,145 @@
+.ui-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ui-dialog-mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(23, 23, 23, 0.48);
+}
+
+.ui-dialog-card {
+  position: relative;
+  z-index: 1;
+  width: 600rpx;
+  max-width: calc(100vw - 80rpx);
+  padding: 40rpx 36rpx 28rpx;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1rpx solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+  animation: ui-dialog-in var(--ix-panel) var(--ease-spring);
+}
+
+.ui-dialog-title {
+  font-size: 34rpx;
+  font-weight: 850;
+  line-height: 1.35;
+}
+
+.ui-dialog-body {
+  margin-top: 16rpx;
+  font-size: 28rpx;
+  line-height: 1.55;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+
+.ui-dialog-input {
+  display: block;
+  width: 100%;
+  margin-top: 24rpx;
+  padding: 20rpx 22rpx;
+  box-sizing: border-box;
+  background: var(--surface-raised);
+  color: var(--ink);
+  border: 1rpx solid var(--line);
+  border-radius: var(--radius-field);
+  font-size: 30rpx;
+}
+
+.ui-dialog-ph {
+  color: var(--muted);
+}
+
+.ui-dialog-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 36rpx;
+}
+
+.ui-dialog-btn {
+  flex: 1;
+  min-height: 84rpx;
+  padding: 0 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-ctl);
+  font-size: 30rpx;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.ui-dialog-cancel {
+  background: var(--surface-raised);
+  color: var(--ink);
+  border: 1rpx solid var(--line);
+}
+
+.ui-dialog-ok {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.ui-dialog-ok.is-danger {
+  background: var(--danger);
+  color: #ffffff;
+}
+
+.ui-dialog-sheet {
+  position: absolute;
+  left: 20rpx;
+  right: 20rpx;
+  bottom: calc(24rpx + env(safe-area-inset-bottom));
+  z-index: 1;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1rpx solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+  animation: ui-sheet-in var(--ix-panel) var(--ease-spring);
+}
+
+.ui-dialog-sheet-item {
+  min-height: 108rpx;
+  padding: 0 32rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32rpx;
+  font-weight: 650;
+  color: var(--ink);
+  border-top: 1rpx solid var(--line);
+}
+
+.ui-dialog-sheet-item:first-child {
+  border-top: none;
+}
+
+.ui-dialog-sheet-item.is-cancel {
+  font-weight: 750;
+  color: var(--muted);
+  background: var(--surface-raised);
+}
+
+@keyframes ui-dialog-in {
+  from { opacity: 0; transform: translateY(24rpx) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes ui-sheet-in {
+  from { opacity: 0; transform: translateY(40rpx); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.ui-dialog.ui-reduced .ui-dialog-card,
+.ui-dialog.ui-reduced .ui-dialog-sheet {
+  animation: none;
+}

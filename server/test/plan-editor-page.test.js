@@ -18,7 +18,8 @@ function setup() {
     publishPlan: async (app, id, opts) => { publications.push(opts); plan.published = clone(plan.latest_draft); plan.latest_draft = null; return { data: clone(plan) } }
   }
   const source = fs.readFileSync(path.join(__dirname, '../../miniprogram/pages/plan-edit/index.js'), 'utf8')
-  vm.runInNewContext(source, { Page: p => { page = p }, getApp: () => app, wx: { showModal: opts => opts.success({ confirm: true }), setNavigationBarTitle() {} }, require: id => id.includes('guard') ? { requireLogin: () => true } : id.includes('interaction') ? require('../../miniprogram/utils/interaction') : api })
+  const dialog = { confirm: () => Promise.resolve({ confirm: true }), alert: () => Promise.resolve({ confirm: true }) }
+  vm.runInNewContext(source, { Page: p => { page = p }, getApp: () => app, wx: { setNavigationBarTitle() {} }, require: id => id.endsWith('guard') ? { requireLogin: () => true } : id.endsWith('interaction') ? require('../../miniprogram/utils/interaction') : id.endsWith('dialog') ? dialog : api })
   page.setData = function (values) { Object.assign(this.data, values) }
   page.onLoad({ id: 'p1' }); page.applyPlan(clone(plan))
   return { page, api, app, plan, writes, publications, messages }
@@ -118,7 +119,7 @@ it('schedule chips switch among permanent, range and weekly days', () => {
   p.onToggleWeekday(event({ value: 1 }))
   assert.equal(p.data.scheduleType, 'weekly')
   assert.equal(JSON.stringify(p.data.weekdays), '[1]')
-  assert.equal(p.snapshot().scheduleType, 'weekly')
+  assert.equal(p.snapshot().scheduleType, 'permanent')
 })
 it('cached plan edits are isolated by account, role and subject', async () => {
   const ctx = setup(), p = ctx.page

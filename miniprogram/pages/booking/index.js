@@ -5,6 +5,7 @@ const bookingApi = require('../../services/bookingApi')
 const time = require('../../utils/time')
 const { SCHEDULE_CONFIG } = require('../../utils/scheduleConfig')
 const interaction = require('../../utils/interaction')
+const dialog = require('../../utils/dialog')
 
 function presentBookingRow(row) {
   const tone = bookingApi.statusTone(row.status)
@@ -454,7 +455,7 @@ Page({
       .map((s) => s.startLabel + '「' + s.courseName + '」')
       .join('\n')
     this._bookingModal = true
-    wx.showModal({
+    dialog.confirm({
       title: valid.length > 1 ? '批量预约确认' : '预约确认',
       content:
         '预约 ' +
@@ -464,15 +465,11 @@ Page({
         ' 个时段：\n' +
         linesText +
         '\n提交后为待确认，教练接受前可撤回。取消弹层不会创建预约。',
-      confirmText: '提交预约',
-      success: (res) => {
-        this._bookingModal = false
-        if (!res.confirm) return
-        this.submitBookings(valid)
-      },
-      fail: () => {
-        this._bookingModal = false
-      }
+      confirmText: '提交预约'
+    }).then((res) => {
+      this._bookingModal = false
+      if (!res.confirm) return
+      this.submitBookings(valid)
     })
   },
 
@@ -529,7 +526,7 @@ Page({
           this._retryBookingList = null
           const actionState = interaction.bookingState(created[0])
           this.setData(Object.assign({ actionState }, this.selectionState([])))
-          wx.showModal({
+          dialog.alert({
             title:
               created.length > 1
                 ? '已提交 ' + created.length + ' 个预约'
@@ -539,14 +536,12 @@ Page({
             content:
               '成功 ' +
               created.length +
-              ' 个。状态以待确认为主，超时未确认将自动失效。',
-            showCancel: false,
-            success: () => {
-              if (created[0] && created[0].booking_id) {
-                wx.navigateTo({
-                  url: '/pages/booking-detail/index?id=' + created[0].booking_id
-                })
-              }
+              ' 个。状态以待确认为主，超时未确认将自动失效。'
+          }).then(() => {
+            if (created[0] && created[0].booking_id) {
+              wx.navigateTo({
+                url: '/pages/booking-detail/index?id=' + created[0].booking_id
+              })
             }
           })
           this.refresh()
@@ -563,12 +558,10 @@ Page({
               this.selectionState(remain)
             )
           )
-          wx.showModal({
+          dialog.alert({
             title: '部分预约失败',
-            content: bookingError,
-            showCancel: false,
-            success: () => this.refresh()
-          })
+            content: bookingError
+          }).then(() => this.refresh())
           return
         }
         const err = failed[0] && failed[0].err
@@ -584,12 +577,10 @@ Page({
               this.selectionState([])
             )
           )
-          wx.showModal({
+          dialog.alert({
             title: '时段冲突',
-            content: msg + '，已刷新可约时段。',
-            showCancel: false,
-            success: () => this.refresh()
-          })
+            content: msg + '，已刷新可约时段。'
+          }).then(() => this.refresh())
           return
         }
         this.setData({
@@ -611,14 +602,14 @@ Page({
   onReject(e) {
     const id = e.currentTarget.dataset.id
     const rev = Number(e.currentTarget.dataset.rev)
-    wx.showModal({
+    dialog.confirm({
       title: '拒绝预约',
       content: '确认拒绝？拒绝后时段释放。点取消不会改动预约。',
       confirmText: '确认拒绝',
-      success: (res) => {
-        if (!res.confirm) return
-        this.decide({ currentTarget: { dataset: { id, rev } } }, 'reject', '教练拒绝')
-      }
+      danger: true
+    }).then((res) => {
+      if (!res.confirm) return
+      this.decide({ currentTarget: { dataset: { id, rev } } }, 'reject', '教练拒绝')
     })
   },
 

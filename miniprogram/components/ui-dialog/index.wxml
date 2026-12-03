@@ -1,0 +1,37 @@
+<view
+  wx:if="{{visible}}"
+  class="ui-dialog {{reduced ? 'ui-reduced' : ''}}"
+  catchtouchmove="swallow"
+>
+  <view class="ui-dialog-mask" bindtap="onMask"></view>
+
+  <view wx:if="{{mode !== 'actionSheet'}}" class="ui-dialog-card" catchtap="swallow">
+    <view class="ui-dialog-title" wx:if="{{title}}">{{title}}</view>
+    <view class="ui-dialog-body" wx:if="{{content}}">{{content}}</view>
+    <input
+      wx:if="{{mode === 'prompt'}}"
+      class="ui-dialog-input"
+      value="{{inputValue}}"
+      placeholder="{{placeholder}}"
+      placeholder-class="ui-dialog-ph"
+      type="number"
+      confirm-type="done"
+      bindinput="onInput"
+    />
+    <view class="ui-dialog-actions {{showCancel ? 'is-split' : ''}}">
+      <view wx:if="{{showCancel}}" class="ui-dialog-btn ui-dialog-cancel" bindtap="onCancel">{{cancelText}}</view>
+      <view class="ui-dialog-btn ui-dialog-ok {{danger ? 'is-danger' : ''}}" bindtap="onConfirm">{{confirmText}}</view>
+    </view>
+  </view>
+
+  <view wx:else class="ui-dialog-sheet" catchtap="swallow">
+    <view
+      wx:for="{{itemList}}"
+      wx:key="*this"
+      class="ui-dialog-sheet-item"
+      data-index="{{index}}"
+      bindtap="onItem"
+    >{{item}}</view>
+    <view class="ui-dialog-sheet-item is-cancel" bindtap="onCancel">取消</view>
+  </view>
+</view>

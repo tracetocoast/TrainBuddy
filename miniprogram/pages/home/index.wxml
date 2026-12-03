@@ -1,5 +1,6 @@
 <page-meta background-color="{{pageBg}}" />
-<view class="page home-page {{role === 'coach' ? 'coach-scope workbench' : ''}} {{skinClass}}">
+<view class="page home-page {{role === 'student' ? 'student-home' : ''}} {{role === 'coach' ? 'coach-scope workbench' : ''}} {{reduced ? 'ui-reduced' : ''}} {{skinClass}}">
+  <view class="home-pin">
   <view class="top">
     <view class="home-greet">
       <view class="title">{{role === 'coach' ? '工作台' : '你好，' + greetName}}</view>
@@ -14,6 +15,21 @@
 
   <view class="ui-state" wx:if="{{loading}}">正在同步课程…</view>
   <view class="ui-state ui-state-error" wx:if="{{syncError || bookingError}}">{{syncError || bookingError}}<button class="link" bindtap="refreshPage">重新加载</button></view>
+
+  <view class="companion-card" wx:if="{{role === 'student'}}">
+    <view class="companion-bubble">
+      <ui-icon name="workout" size="28"/>
+      <text>训练搭子</text>
+    </view>
+    <view class="companion-spark" aria-hidden="true"><text></text><text></text><text></text></view>
+    <button class="companion-figure" bindtap="chooseCompanion" aria-label="更换{{companion.name}}">
+      <text class="companion-emoji">{{companion.emoji}}</text>
+    </button>
+    <view class="companion-trophy" aria-hidden="true">🏆</view>
+    <view class="companion-shadow" aria-hidden="true"></view>
+    <view class="companion-status">{{companionStatus}}</view>
+  </view>
+  </view>
 
   <block wx:if="{{role === 'coach' && canSwitchCoach}}">
     <view class="workbench-entry">
@@ -66,78 +82,39 @@
     </view>
   </block>
 
-  <block wx:elif="{{role === 'student'}}">
-    <view class="companion-card">
-      <view class="companion-card-top">
-        <view class="companion-copy">
-          <view class="companion-kicker">你的训练搭子</view>
-          <view class="companion-name">{{companion.name}}</view>
-          <view class="companion-goal">{{companion.goal}}</view>
-        </view>
-        <view class="companion-avatar companion-{{companion.type}}" aria-label="{{companion.name}}虚拟形象">
-          <text>{{companion.emoji}}</text>
-          <view class="companion-spark">✦</view>
-        </view>
-      </view>
-      <view class="companion-status">{{companionStatus}}</view>
-      <view class="companion-actions">
-        <button class="companion-chat" bindtap="goCompanionChat"><text class="companion-chat-mark">✦</text>问问搭子</button>
-        <button class="companion-change" bindtap="chooseCompanion">更换搭子</button>
-      </view>
-    </view>
-
+  <view class="home-sheet" wx:elif="{{role === 'student'}}">
     <button class="home-stats-card card-press" bindtap="goGrowth" disabled="{{!hasStats && loading}}">
-      <view class="home-section-line">
-        <view class="head-title">本周训练</view>
-        <view class="home-inline-link">查看进展 <ui-icon name="chevron" size="22"/></view>
-      </view>
-      <view class="home-stats-row">
-        <view class="home-stat"><text class="home-stat-value">{{hasStats ? weekCount : '—'}}</text><text class="home-stat-label">完成训练</text></view>
-        <view class="home-stat"><text class="home-stat-value">{{hasStats ? (planRate != null ? planRateText : '—') : '—'}}</text><text class="home-stat-label">计划完成率</text></view>
-        <view class="home-stat"><text class="home-stat-value">{{hasStats ? trainingDays : '—'}}</text><text class="home-stat-label">训练天数</text></view>
-      </view>
-      <view class="progress home-stats-progress" wx:if="{{hasStats && planRate != null}}"><view class="progress-bar" style="width: {{planRate}}%;"></view></view>
-    </button>
-
-    <view class="home-section-line home-section-heading"><view class="head-title">下一节课</view><button class="home-inline-link" bindtap="goBookingEntry">{{hasBinding ? '约课' : '绑定教练'}} <ui-icon name="chevron" size="22"/></button></view>
-    <button class="booking-card card-press" wx:if="{{nextBooking}}" bindtap="goNextBooking">
-      <view class="booking-time-block">
-        <text class="booking-weekday">{{nextBooking.weekdayDisplay}}</text>
-        <text class="booking-date">{{nextBooking.dateDisplay}}</text>
-        <text class="booking-hm">{{nextBooking.startLabel}}</text>
-      </view>
-      <view class="booking-body">
-        <view class="card-title">{{nextBooking.course_name || '私教课'}}</view>
-        <view class="sub">{{coachName}}</view>
-        <view class="course-status-row">
-          <ui-icon name="{{nextBooking.statusIcon}}" tone="{{nextBooking.statusTone === 'ok' ? 'green' : 'muted'}}" size="24"/>
-          <text class="statuspill {{nextBooking.statusTagClass}}">{{nextBooking.statusLabel}}</text>
+      <view class="week-ring" style="background: conic-gradient(var(--accent) {{hasStats && planRate != null ? planRate : 0}}%, var(--green-strong) 0);">
+        <view class="week-ring-hole">
+          <text class="week-ring-label">本周训练</text>
+          <text class="week-ring-value">{{hasStats && planRate != null ? planRateText : '—'}}</text>
         </view>
       </view>
-      <ui-icon name="chevron" size="28"/>
+      <view class="week-bars">
+        <view class="week-bar-row"><text>训练次数</text><view class="week-track"><view class="week-fill" style="width: {{hasStats ? weekBar : 0}}%;"></view></view></view>
+        <view class="week-bar-row"><text>完成率</text><view class="week-track"><view class="week-fill" style="width: {{hasStats && planRate != null ? planRate : 0}}%;"></view></view></view>
+        <view class="week-bar-row"><text>训练天数</text><view class="week-track"><view class="week-fill" style="width: {{hasStats ? dayBar : 0}}%;"></view></view></view>
+      </view>
     </button>
-    <view class="home-empty" wx:elif="{{!loading && !bookingError}}">
-      <view class="card-title">{{hasBinding ? '还没有下一次课程' : '连接你的教练'}}</view>
-      <view class="sub">{{hasBinding ? '查看可约时间，安排下一次训练。' : '绑定后接收课后训练表和教练反馈。'}}</view>
-      <button class="primary home-empty-cta" wx:if="{{hasBinding}}" bindtap="goBooking">查看可约时间</button>
-      <button class="primary home-empty-cta" wx:else bindtap="goBind">绑定教练</button>
+
+    <view class="home-duo">
+      <button class="duo-card card-press" wx:if="{{nextBooking}}" bindtap="goNextBooking">
+        <view class="duo-head"><ui-icon name="booking" size="28"/><text class="duo-title">下一节课</text><ui-icon name="chevron" size="22"/></view>
+        <view class="duo-main">{{nextBooking.weekdayDisplay}} {{nextBooking.startLabel}}</view>
+        <view class="duo-sub">{{nextBooking.course_name || '私教课'}} · {{coachName}}</view>
+        <view class="course-status-row"><text class="statuspill {{nextBooking.statusTagClass}}">{{nextBooking.statusLabel}}</text></view>
+      </button>
+      <button class="duo-card card-press" wx:else bindtap="goBookingEntry" disabled="{{loading}}">
+        <view class="duo-head"><ui-icon name="booking" size="28"/><text class="duo-title">下一节课</text><ui-icon name="chevron" size="22"/></view>
+        <view class="duo-main">{{hasBinding ? '还没有课程' : '尚未绑定'}}</view>
+        <view class="duo-sub">{{hasBinding ? '查看可约时间' : '绑定教练'}}</view>
+      </button>
+      <button class="duo-card card-press" bindtap="onTrainingCta">
+        <view class="duo-head"><ui-icon name="workout" size="28"/><text class="duo-title">训练计划</text><ui-icon name="chevron" size="22"/></view>
+        <view class="duo-main">{{trainingTitle}}{{exerciseCount ? ' · ' + exerciseCount + '个动作' : ''}}</view>
+        <view class="duo-sub {{trainingError ? 'duo-error' : ''}}">{{trainingError || trainingAction}}</view>
+      </button>
     </view>
-
-    <view class="home-section-line home-section-heading"><view class="head-title">今天的训练</view><button class="home-inline-link" bindtap="goPlans">训练计划 <ui-icon name="chevron" size="22"/></button></view>
-    <button class="summary-card card-press" bindtap="onTrainingCta">
-      <view class="grow">
-        <view class="card-title">{{trainingTitle}}</view>
-        <view class="sub" wx:if="{{trainingSubtitle}}">{{trainingSubtitle}}</view>
-        <view class="progress summary-progress" wx:if="{{activeSession && totalSets}}">
-          <view class="progress-bar" style="width: {{progressPercent}}%;"></view>
-        </view>
-        <view class="sub" wx:if="{{activeSession && totalSets}}">已完成 {{doneSets}}/{{totalSets}} 组 · {{progressPercent}}%</view>
-        <view class="sub" wx:elif="{{todayPlanDone}}">今日计划已完成</view>
-        <view class="sub" wx:elif="{{!todayPlan && !activeSession && !trainingError}}">选择计划后开始，不会显示虚假进度。</view>
-        <view class="sub ui-state-inline-error" wx:if="{{trainingError}}">{{trainingError}}</view>
-      </view>
-      <text class="summary-cta">{{trainingAction}} ›</text>
-    </button>
 
     <view class="home-points-row">
       <view class="home-points-copy"><view class="home-points-title">积分与成就</view><view class="sub">完成训练，积累每一步进步</view></view>
@@ -171,6 +148,7 @@
         <view class="grow"><view class="card-title">查看进展</view><view class="sub">周数据与趋势</view></view>
       </button>
     </view>
-  </block>
+  </view>
 <bottom-nav active="home"/>
+  <ui-dialog id="ui-dialog" />
 </view>
