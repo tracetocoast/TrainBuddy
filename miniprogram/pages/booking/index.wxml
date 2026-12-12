@@ -9,11 +9,6 @@
 
   <!-- ========== 学员约课 ========== -->
   <block wx:if="{{role === 'student'}}">
-    <view class="eyebrow">FIND YOUR SESSION</view>
-    <view class="title">约一节好课</view>
-    <view class="sub" wx:if="{{coachName}}">教练 · {{coachName}} · 可多选时段一并提交，等待教练确认</view>
-    <view class="sub" wx:else>请先绑定教练后再预约</view>
-
     <view class="card flex" wx:if="{{!hasBinding}}">
       <view class="grow">
         <view class="card-title">尚未绑定教练</view>
@@ -23,26 +18,45 @@
     </view>
 
     <block wx:if="{{hasBinding}}">
-      <view class="head">
-        <view class="head-title">{{monthTitle}}</view>
-        <text class="tag">未来 {{openDays}} 天</text>
+      <view class="pick-card {{pickMode === 'dates' ? 'is-locked' : ''}} {{pickMode === 'fixed' ? 'is-on' : ''}}" bindtap="onOpenStrategy" hover-class="pick-press">
+        <view class="pick-main">
+          <view class="pick-title">选择固定日期</view>
+          <view class="pick-value">{{fixedSummary || '点击选择范围与每周安排'}}</view>
+        </view>
+        <button class="pick-clear" wx:if="{{pickMode === 'fixed'}}" catchtap="onClearFixed">清除</button>
+        <text class="pick-chevron" wx:else>›</text>
       </view>
 
-      <scroll-view class="dates" scroll-x show-scrollbar="{{false}}">
-        <button
-          wx:for="{{dateList}}"
-          wx:key="dateKey"
-          class="date-btn {{item.isSelected ? 'chosen is-selected' : ''}} {{item.isToday ? 'is-today' : ''}} {{item.availClass}}"
-          data-key="{{item.dateKey}}"
-          bindtap="onPickDate"
-          hover-class="date-press"
-        >
-          <text class="date-mark" wx:if="{{item.mark}}">{{item.mark}}</text>
-          <text class="date-week">{{item.weekday}}</text>
-          <text class="date-day">{{item.day}}</text>
-        </button>
-      </scroll-view>
-      <training-picker mode="date" label="查找日期" value="{{selectedDate}}" start="{{dateList[0].dateKey}}" end="{{dateList[dateList.length - 1].dateKey}}" disabled="{{submitting || actionState === 'error'}}" bindchange="onPickDate"/>
+      <view class="cal-card {{pickMode === 'fixed' ? 'is-locked' : ''}}">
+        <view class="cal-head">
+          <view class="cal-title" bindtap="onOpenMonth">{{calendarTitle}}<text class="cal-caret">▾</text></view>
+          <view class="cal-nav">
+            <button class="cal-arrow" data-delta="-1" disabled="{{!canPrevMonth}}" bindtap="onShiftMonth">‹</button>
+            <button class="cal-arrow" data-delta="1" disabled="{{!canNextMonth}}" bindtap="onShiftMonth">›</button>
+          </view>
+        </view>
+        <view class="cal-week">
+          <text>日</text><text>一</text><text>二</text><text>三</text><text>四</text><text>五</text><text>六</text>
+        </view>
+        <view class="cal-grid">
+          <block wx:for="{{calendarCells}}" wx:key="key">
+            <view class="cal-empty" wx:if="{{item.empty}}"></view>
+            <button
+              wx:else
+              class="cal-day {{item.selected ? 'is-selected' : ''}} {{item.selectable ? 'is-open' : ''}} {{item.muted ? 'is-muted' : ''}} {{item.isToday ? 'is-today' : ''}}"
+              data-key="{{item.dateKey}}"
+              bindtap="onCalendarDay"
+            >{{item.day}}</button>
+          </block>
+        </view>
+        <view class="cal-foot" wx:if="{{pickMode === 'dates'}}">
+          <text class="cal-foot-text">已选 {{selectedDateLabel}}</text>
+          <button class="pick-clear" catchtap="onClearDates">清除</button>
+        </view>
+        <view class="cal-foot" wx:elif="{{pickMode === 'fixed'}}">
+          <text class="cal-foot-text">固定日期生效中，单独日期暂不可选</text>
+        </view>
+      </view>
 
       <view class="bk-load" wx:if="{{slotsLoading}}">
         <view class="bk-load-bar" wx:if="{{!reduced}}"></view>
@@ -50,46 +64,55 @@
       </view>
       <view class="ix-error" wx:if="{{slotsError}}">{{slotsError}}<button class="secondary" bindtap="refresh">重试加载</button></view>
 
-      <training-picker label="可约时间（可多选）" value="{{timeIndex}}" options="{{timeOptions}}" disabled="{{submitting || slotsLoading || !timeOptions.length || actionState === 'error'}}" placeholder="当日暂无可约时间" bindchange="onTimePick"/>
-
       <!-- 预约摘要 -->
       <view class="bk-summary {{selectedCount ? 'bk-summary-on' : ''}}">
         <view class="bk-summary-title">预约摘要</view>
-        <view class="bk-summary-row"><text class="bk-k">教练</text><text class="bk-v">{{coachName || '—'}}</text></view>
-        <view class="bk-summary-row"><text class="bk-k">日期</text><text class="bk-v">{{selectedDateLabel || selectedDate}}</text></view>
-        <view class="bk-summary-row"><text class="bk-k">时段</text><text class="bk-v">{{selectedCount ? selectedSummary : '尚未选择'}}</text></view>
-        <view class="bk-summary-row"><text class="bk-k">数量</text><text class="bk-v">{{selectedCount || 0}} 个</text></view>
+        <view class="bk-summary-grid">
+          <view class="bk-cell"><text class="bk-k">教练</text><text class="bk-v">{{coachName || '—'}}</text></view>
+          <view class="bk-cell"><text class="bk-k">日期</text><text class="bk-v">{{pickMode === 'fixed' ? fixedSummary : (selectedDateLabel || selectedDate || '尚未选择')}}</text></view>
+          <view class="bk-cell"><text class="bk-k">时段</text><text class="bk-v">{{selectedCount ? selectedSummary : '尚未选择'}}</text></view>
+          <view class="bk-cell"><text class="bk-k">数量</text><text class="bk-v">{{pickMode === 'fixed' && selectedCount ? (batchCount + ' 节 / ' + batchDayCount + ' 天') : ((selectedCount || 0) + ' 个')}}</text></view>
+        </view>
         <booking-action-button state="{{actionState}}" error="{{bookingError}}" reduced="{{reduced}}" disabled="{{!selectedCount || slotsLoading || !!slotsError}}" bindactivate="onBookSelected"/>
         <button class="secondary" wx:if="{{actionState === 'error'}}" bindtap="onResetBooking">重新加载时段与我的预约</button>
       </view>
 
       <view class="head">
         <view class="head-title">可选时段</view>
-        <text class="sub">{{selectedDate}} · {{availableSlotCount}} 个可约</text>
+        <text class="sub" wx:if="{{pickMode === 'fixed' && slotGroups.length}}">{{slotGroups[0].label}} · 选中后按策略批量生效</text>
+        <text class="sub" wx:elif="{{slotGroups.length === 1}}">{{slotGroups[0].label}} · {{availableSlotCount}} 个可约</text>
+        <text class="sub" wx:else>请先选择日期</text>
       </view>
+      <view class="card sub" wx:if="{{pickMode === 'fixed'}}">下面只展示其中一天的时段。选中后会按「{{fixedSummary}}」批量预约策略覆盖的日期，当前可约窗口为未来 {{openDays}} 天。</view>
 
-      <view class="slot-grid" wx:if="{{daySlots.length}}">
-        <button
-          wx:for="{{daySlots}}"
-          wx:key="startAt"
-          class="slot-btn {{item.selected ? 'slot-btn-on' : ''}} {{item.available ? 'slot-btn-open' : 'slot-btn-off'}}"
-          disabled="{{!item.available || submitting || actionState === 'error'}}"
-          data-start="{{item.startAt}}"
-          data-course="{{item.courseTypeId}}"
-          data-name="{{item.courseName}}"
-          data-label="{{item.startLabel}}"
-          bindtap="onSelectSlot"
-          hover-class="{{item.available ? 'slot-btn-press' : ''}}"
-        >
-          <view class="slot-btn-top">
-            <text class="slot-btn-time">{{item.startLabel}}–{{item.endLabel}}</text>
-            <text class="slot-btn-mark">{{item.stateMark}}</text>
+      <block wx:if="{{slotGroups.length}}">
+        <block wx:for="{{slotGroups}}" wx:key="dateKey" wx:for-item="group">
+          <view class="slot-day" wx:if="{{slotGroups.length > 1}}">{{group.label}}</view>
+          <view class="slot-grid">
+            <button
+              wx:for="{{group.slots}}"
+              wx:for-item="item"
+              wx:key="rowKey"
+              class="slot-btn {{item.selected ? 'slot-btn-on' : ''}} {{item.available ? 'slot-btn-open' : 'slot-btn-off'}}"
+              disabled="{{!item.available || submitting || actionState === 'error'}}"
+              data-start="{{item.startAt}}"
+              data-course="{{item.courseTypeId}}"
+              data-name="{{item.courseName}}"
+              data-label="{{item.startLabel}}"
+              bindtap="onSelectSlot"
+              hover-class="{{item.available ? 'slot-btn-press' : ''}}"
+            >
+              <view class="slot-btn-top">
+                <text class="slot-btn-time">{{item.startLabel}}–{{item.endLabel}}</text>
+                <text class="slot-btn-mark">{{item.stateMark}}</text>
+              </view>
+              <view class="slot-btn-name">{{item.courseName}}</view>
+              <view class="slot-btn-sub">{{item.location || '地点待定'}} · 需教练确认</view>
+            </button>
           </view>
-          <view class="slot-btn-name">{{item.courseName}}</view>
-          <view class="slot-btn-sub">{{item.location || '地点待定'}} · 需教练确认</view>
-        </button>
-      </view>
-      <view class="card sub" wx:elif="{{!slotsLoading}}">该日暂无可约时段</view>
+        </block>
+      </block>
+      <view class="card sub" wx:elif="{{!slotsLoading && (pickMode === 'fixed' || pickMode === 'dates')}}">该日暂无可约时段</view>
 
       <view class="head">
         <view class="head-title">我的预约</view>
@@ -243,5 +266,31 @@
     </block>
   </block>
 <bottom-nav active="{{role === 'coach' ? 'booking' : 'home'}}" />
+  <view class="strategy-mask" wx:if="{{strategyOpen}}" bindtap="onCloseStrategy">
+    <view class="strategy-sheet" catchtap="swallow">
+      <view class="strategy-title">选择固定日期</view>
+      <view class="strategy-label">作用范围</view>
+      <view class="strategy-chips">
+        <button class="strategy-chip {{draftScope === 'week' ? 'on' : ''}}" data-scope="week" bindtap="onDraftScope">近一周</button>
+        <button class="strategy-chip {{draftScope === 'month' ? 'on' : ''}}" data-scope="month" bindtap="onDraftScope">近一个月</button>
+      </view>
+      <view class="strategy-label">作用日期</view>
+      <view class="strategy-chips">
+        <button class="strategy-chip {{draftKind === 'work' ? 'on' : ''}}" data-kind="work" bindtap="onDraftKind">工作日</button>
+        <button class="strategy-chip {{draftKind === 'rest' ? 'on' : ''}}" data-kind="rest" bindtap="onDraftKind">休息日</button>
+        <button class="strategy-chip {{draftKind === 'custom' ? 'on' : ''}}" data-kind="custom" bindtap="onDraftKind">自定义</button>
+      </view>
+      <view class="strategy-days" wx:if="{{draftKind === 'custom'}}">
+        <button
+          wx:for="{{draftDays}}"
+          wx:key="value"
+          class="day-chip {{item.on ? 'on' : ''}}"
+          data-value="{{item.value}}"
+          bindtap="onToggleDraftDay"
+        >{{item.label}}</button>
+      </view>
+      <button class="primary strategy-ok" bindtap="onApplyStrategy">确定</button>
+    </view>
+  </view>
   <ui-dialog id="ui-dialog" />
 </view>
