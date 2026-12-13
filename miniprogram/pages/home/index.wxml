@@ -83,7 +83,8 @@
   </block>
 
   <view class="home-sheet" wx:elif="{{role === 'student'}}">
-    <button class="home-stats-card card-press" bindtap="goGrowth" disabled="{{!hasStats && loading}}">
+    <tilt-card class="home-stats-tilt" tone="ink" radius="{{28}}">
+    <button class="home-stats-card" bindtap="goGrowth" disabled="{{!hasStats && loading}}">
       <view class="week-ring" style="background: conic-gradient(var(--accent) {{hasStats && planRate != null ? planRate : 0}}%, var(--green-strong) 0);">
         <view class="week-ring-hole">
           <text class="week-ring-label">本周训练</text>
@@ -96,6 +97,7 @@
         <view class="week-bar-row"><text>训练天数</text><view class="week-track"><view class="week-fill" style="width: {{hasStats ? dayBar : 0}}%;"></view></view></view>
       </view>
     </button>
+    </tilt-card>
 
     <view class="home-duo">
       <button class="duo-card card-press" wx:if="{{nextBooking}}" bindtap="goNextBooking">

@@ -57,7 +57,10 @@ Page({
   data: {
     role: 'student', setEditor:null, showHistory:false, exerciseHistory:[],
     plans: [],
+    planLibrary: [],
     hasPublishedPlans: false,
+    hubTab: 'train',
+    creatingPlan: false,
     session: null,
     resumableSession: null,
     resumableSessions: [],
@@ -605,6 +608,10 @@ Page({
         const plans = published.filter(
           (p) => planSchedule.isOpenOnDate(p.published, today) && !doneIds[p.plan_id]
         ).map((p) => Object.assign({}, p, { scheduleText: planSchedule.scheduleLabel(p.published) }))
+        const planLibrary = published.map((p) => Object.assign({}, p, {
+          scheduleText: planSchedule.scheduleLabel(p.published),
+          openToday: planSchedule.isOpenOnDate(p.published, today) && !doneIds[p.plan_id]
+        }))
         this.setData({
           session: null,
           phase: 'picker',
@@ -614,6 +621,7 @@ Page({
           activeGroup: null,
           lockedExerciseId: '',
           plans,
+          planLibrary,
           hasPublishedPlans: published.length > 0
         })
       })
@@ -770,6 +778,32 @@ Page({
   goPlans() { wx.navigateTo({ url: '/pages/plans/index' }) },
   goExercises() { wx.navigateTo({ url: '/pages/exercises/index' }) },
   goDiary() { wx.navigateTo({ url: '/pages/diary/index' }) },
+
+  onHubTab(e) {
+    const tab = e.currentTarget.dataset.tab === 'diary' ? 'diary' : 'train'
+    if (tab === this.data.hubTab) return
+    this.setData({ hubTab: tab })
+  },
+
+  onOpenPlan(e) {
+    const id = e.currentTarget.dataset.id
+    if (!id) return
+    wx.navigateTo({ url: '/pages/plan-edit/index?id=' + id })
+  },
+
+  onCreatePlan() {
+    if (this._creatingPlan) return
+    this._creatingPlan = true
+    this.setData({ creatingPlan: true })
+    const app = getApp()
+    trainingApi.createManualPlan(app, { title: '我的训练计划' })
+      .then((res) => wx.navigateTo({ url: '/pages/plan-edit/index?id=' + res.data.plan_id }))
+      .catch((err) => app.toast((err && err.message) || '创建失败'))
+      .then(() => {
+        this._creatingPlan = false
+        this.setData({ creatingPlan: false })
+      })
+  },
   goEditPlan() {
     const planId = this.data.session && this.data.session.plan_id
     if (!planId) {

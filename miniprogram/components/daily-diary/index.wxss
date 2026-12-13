@@ -1,0 +1,5 @@
+@import "../../pages/diary/index.wxss";
+
+.diary-embed {
+  padding-bottom: 12rpx;
+}

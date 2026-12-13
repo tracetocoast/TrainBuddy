@@ -21,7 +21,22 @@ Page({
     dayError: '',
     bodyError: '',
     summary: null,
+    rhythm: 'week',
     weekBars: [],
+    monthBars: [],
+    monthChartWidth: 0,
+    monthStats: { sessionCount: 0, volumeKg: 0, emptySessions: true, emptyVolume: true },
+    heatWeeks: [],
+    heatMonths: [],
+    heatWidth: 0,
+    heatRange: '',
+    heatTotal: 0,
+    heatWeekdays: ['一', '二', '三', '四', '五', '六', '日'],
+    heatTip: '',
+    heatSelected: '',
+    heatTodayIndex: -1,
+    heatTodayCount: 0,
+    heatScrollLeft: 0,
     weekGoal: {
       rate: null,
       sessions: 0,
@@ -68,6 +83,54 @@ Page({
     if (selected && selected >= range.from && selected <= range.to) return selected
     if (today >= range.from && today <= range.to) return today
     return range.from
+  },
+
+  onRhythm(e) {
+    const rhythm = e.currentTarget.dataset.rhythm
+    if (!['week', 'month', 'year'].includes(rhythm) || rhythm === this.data.rhythm) return
+    const patch = { rhythm: rhythm }
+    if (rhythm === 'year') Object.assign(patch, this.heatTodayPatch())
+    else Object.assign(patch, { heatTip: '', heatSelected: '' })
+    this.setData(patch, () => {
+      if (rhythm === 'year') this.scrollHeatToToday()
+    })
+  },
+
+  heatTodayPatch() {
+    const today = time.todayKey()
+    const p = time.parseDateKey(today)
+    const count = Number(this.data.heatTodayCount) || 0
+    return {
+      heatSelected: today,
+      heatTip: p ? p.m + '月' + p.day + '日 · ' + (count ? count + ' 次训练' : '当天没有训练') : ''
+    }
+  },
+
+  scrollHeatToToday() {
+    const index = this.data.heatTodayIndex
+    if (typeof index !== 'number' || index < 0 || !wx.createSelectorQuery) return
+    const run = () => {
+      wx.createSelectorQuery().select('.heat-scroll').boundingClientRect((rect) => {
+        if (!rect || !rect.width) return
+        const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
+        const pxPerRpx = ((info && info.windowWidth) || 375) / 750
+        const left = Math.max(0, Math.round(index * 34 * pxPerRpx - rect.width / 2 + 13 * pxPerRpx))
+        this.setData({ heatScrollLeft: left === this.data.heatScrollLeft ? left + 1 : left })
+      }).exec()
+    }
+    if (wx.nextTick) wx.nextTick(run)
+    else run()
+  },
+
+  onHeatCell(e) {
+    const date = e.currentTarget.dataset.date
+    if (!date) return
+    const count = Number(e.currentTarget.dataset.count) || 0
+    const p = time.parseDateKey(date)
+    this.setData({
+      heatSelected: date,
+      heatTip: p.m + '月' + p.day + '日 · ' + (count ? count + ' 次训练' : '当天没有训练')
+    })
   },
 
   onMoveMonth(e) {
@@ -146,6 +209,8 @@ Page({
         this._history = { studentId, byDate, measures: bodyRes.data || [] }
         const summary = sumRes.data
         const weekBars = insights.presentWeekBars(summary && summary.bars)
+        const monthView = insights.presentMonthBars(sessions, today)
+        const yearView = insights.presentYearHeat(sessions, today)
         const rate = summary && summary.planCompletionRate != null ? summary.planCompletionRate : null
         const weekGoal = {
           rate,
@@ -159,10 +224,30 @@ Page({
         const selectedDate = this.clampSelected(range, today)
         const cells = this.buildCalendar(range.from, range.to, markerMap, measureDates, today, selectedDate)
         const p = time.parseDateKey(calendarMonth + '-01')
+        const todayParts = time.parseDateKey(today)
+        const yearTip = todayParts.m + '月' + todayParts.day + '日 · ' + (yearView.todayCount ? yearView.todayCount + ' 次训练' : '当天没有训练')
+        const keepYear = this.data.rhythm === 'year'
         this.setData({
           summary,
           bodyError: bodyRes.failed ? '身体数据读取失败' : '',
           weekBars,
+          monthBars: monthView.bars,
+          monthChartWidth: monthView.bars.length * 48,
+          monthStats: {
+            sessionCount: monthView.sessionCount,
+            volumeKg: monthView.volumeKg,
+            emptySessions: monthView.emptySessions,
+            emptyVolume: monthView.emptyVolume
+          },
+          heatWeeks: yearView.weeks,
+          heatMonths: yearView.months,
+          heatWidth: yearView.width,
+          heatRange: yearView.rangeLabel,
+          heatTotal: yearView.total,
+          heatTodayIndex: yearView.todayIndex,
+          heatTodayCount: yearView.todayCount,
+          heatTip: keepYear ? yearTip : '',
+          heatSelected: keepYear ? today : '',
           weekGoal,
           calendarMonth,
           selectedDate,
@@ -182,6 +267,8 @@ Page({
               ' 组'
           })),
           chartReady: true
+        }, () => {
+          if (keepYear) this.scrollHeatToToday()
         })
         return this.loadDayDetail(selectedDate)
       })

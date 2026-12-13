@@ -1,0 +1,11 @@
+<view
+  class="tilt-host {{reduced ? 'tilt-off' : ''}}"
+  style="border-radius: {{radius}}rpx; {{tiltStyle}}"
+  capture-bind:touchstart="onStart"
+  capture-bind:touchmove="onMove"
+  capture-bind:touchend="onEnd"
+  capture-bind:touchcancel="onEnd"
+>
+  <slot />
+  <view wx:if="{{glare && !reduced}}" class="tilt-glare" style="{{glareStyle}}"></view>
+</view>

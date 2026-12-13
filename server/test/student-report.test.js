@@ -5,14 +5,15 @@ test('report whitelist preserves null, zero, distinct group states and excludes 
 test('unpublished, draft and other student reports fail closed',()=>{for(const patch of [{shared_at:null},{status:'draft'},{student_id:'other'}])assert.throws(()=>report({...make(),...patch},'s'));});
 test('two sessions on one day stay distinct and duplicates are removed',()=>{const rows=history([make('b'),make('a'),make('a'),{...make('old'),business_date:'2026-11-08'}],'s');assert.equal(rows.length,3);assert.equal(rows[2].id,'old');assert.notEqual(rows[0].id,rows[1].id);});
 test('late report response after account switch never renders private account data',async()=>{let p,resolve;const app={globalData:{session:{user:{userId:'s'}}}};vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../../miniprogram/pages/training-report/index.js'),'utf8'),{Page:x=>p=x,getApp:()=>app,wx:{},require:id=>id.includes('trainingApi')?{getSession:()=>new Promise(r=>resolve=r)}:id.includes('guard')?{requireLogin:()=>true}:{report}});p.data={};p.setData=v=>Object.assign(p.data,v);p.sessionId='a';const waiting=p.reload();app.globalData.session.user.userId='other';resolve({data:make()});await waiting;assert.equal(p.data.report,null);});
-test('idle workout places latest report above plans and collapsible history below',()=>{
+test('idle workout keeps plans and a fixed add button without embedding report history',()=>{
  const root=path.resolve(__dirname,'../../miniprogram')
  const wxml=fs.readFileSync(path.join(root,'pages/workout/index.wxml'),'utf8')
  const idle=wxml.split('<block wx:else>')[0]
- const latest=idle.indexOf('section="latest"')
- const plans=idle.indexOf('我的待练计划')
- const hist=idle.indexOf('section="history"')
- assert.ok(latest>0 && latest<plans && plans<hist)
+ assert.equal(idle.includes('report-history'), false)
+ assert.ok(idle.includes('我的训练计划'))
+ assert.ok(idle.includes('class="plan-add"'))
+ const wxss=fs.readFileSync(path.join(root,'pages/workout/index.wxss'),'utf8')
+ assert.match(wxss,/\.plan-add-wrap\s*\{[^}]*position:\s*fixed/)
  const histWxml=fs.readFileSync(path.join(root,'components/report-history/index.wxml'),'utf8')
  assert.match(histWxml,/canToggle/)
  assert.match(histWxml,/收起历史/)

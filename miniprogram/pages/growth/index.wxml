@@ -8,12 +8,13 @@
         <text class="growth-brand-en">TRAIN BUDDY</text>
       </view>
     </view>
-    <view class="growth-title-row"><view><view class="title">训练进展</view><view class="sub">每一次训练，都在积累改变</view></view><view class="month-pill">{{monthLabel}}</view></view>
+    <view class="growth-title-row"><view class="title">训练进展</view><view class="month-pill">{{monthLabel}}</view></view>
   </view>
 
   <view class="ui-state" wx:if="{{loading}}">正在同步训练数据…</view>
   <view class="ui-state ui-state-error" wx:if="{{error}}">{{error}}<button class="link" bindtap="reload">重试加载</button></view>
 
+  <tilt-card class="goal-tilt" tone="light" radius="{{30}}">
   <view class="goal-card">
     <image class="goal-gym-art" src="/assets/gym-progress.svg" mode="aspectFill" aria-hidden="true" />
     <view class="goal-card-content">
@@ -25,13 +26,77 @@
       <view class="goal-bottom"><view><text class="goal-metric-value">{{weekGoal.sessions}}</text><text class="goal-metric-label">完成次数</text></view><view><text class="goal-metric-value">{{weekGoal.days}}</text><text class="goal-metric-label">训练天数</text></view><view><text class="goal-metric-value">{{weekGoal.streak || '—'}}</text><text class="goal-metric-label">连续记录</text></view></view>
     </view>
   </view>
+  </tilt-card>
 
-  <view class="section-head"><view class="section-title">训练节奏</view><text class="section-meta">本周</text></view>
-  <view class="chart-card" wx:if="{{weekBars.length}}">
-    <view class="chart-grid"><view class="chart-guides"><view></view><view></view><view></view></view><view class="bar-col" wx:for="{{weekBars}}" wx:key="date"><text class="bar-value" wx:if="{{item.valueLabel}}">{{item.valueLabel}}</text><view class="bar {{item.isZero ? 'bar-zero' : ''}} {{chartReady ? 'bar-ready' : ''}}" style="height: {{item.displayHeight}}rpx;"></view><text class="bar-label">{{item.label}}</text></view></view>
-    <view class="chart-summary"><text class="summary-dot"></text><text wx:if="{{summary && !summary.empty.sessionCount}}">本周 {{summary.sessionCount}} 次训练</text><text wx:else>本周暂无训练记录</text><text class="summary-separator">·</text><text wx:if="{{summary && !summary.empty.volume}}">训练量 {{summary.volumeKg}} kg×次</text><text wx:else>训练量暂无</text><text class="summary-rate" wx:if="{{summary && summary.planCompletionRate != null}}">{{summary.planCompletionRate}}%</text></view>
+  <view class="section-head">
+    <view class="section-title">训练节奏</view>
+    <view class="rhythm-switch">
+      <button class="rhythm-tab {{rhythm === 'week' ? 'on' : ''}}" data-rhythm="week" bindtap="onRhythm">周</button>
+      <button class="rhythm-tab {{rhythm === 'month' ? 'on' : ''}}" data-rhythm="month" bindtap="onRhythm">月</button>
+      <button class="rhythm-tab {{rhythm === 'year' ? 'on' : ''}}" data-rhythm="year" bindtap="onRhythm">年</button>
+    </view>
   </view>
-  <view class="empty-card" wx:else>完成第一次训练后，就能看到你的训练节奏。</view>
+  <block wx:if="{{rhythm === 'week'}}">
+    <view class="chart-card" wx:if="{{weekBars.length}}">
+      <view class="chart-grid"><view class="chart-guides"><view></view><view></view><view></view></view><view class="bar-col" wx:for="{{weekBars}}" wx:key="date"><text class="bar-value" wx:if="{{item.valueLabel}}">{{item.valueLabel}}</text><view class="bar {{item.isZero ? 'bar-zero' : ''}} {{chartReady ? 'bar-ready' : ''}}" style="height: {{item.displayHeight}}rpx;"></view><text class="bar-label">{{item.label}}</text></view></view>
+      <view class="chart-summary"><text class="summary-dot"></text><text wx:if="{{summary && !summary.empty.sessionCount}}">本周 {{summary.sessionCount}} 次训练</text><text wx:else>本周暂无训练记录</text><text class="summary-separator">·</text><text wx:if="{{summary && !summary.empty.volume}}">训练量 {{summary.volumeKg}} kg×次</text><text wx:else>训练量暂无</text><text class="summary-rate" wx:if="{{summary && summary.planCompletionRate != null}}">{{summary.planCompletionRate}}%</text></view>
+    </view>
+    <view class="empty-card" wx:else>完成第一次训练后，就能看到你的训练节奏。</view>
+  </block>
+  <block wx:elif="{{rhythm === 'month'}}">
+    <view class="chart-card" wx:if="{{monthBars.length}}">
+      <view class="chart-grid chart-grid-month">
+        <view class="chart-guides"><view></view><view></view><view></view></view>
+        <view class="bar-col" wx:for="{{monthBars}}" wx:key="date">
+          <view class="bar {{item.isZero ? 'bar-zero' : ''}} {{chartReady ? 'bar-ready' : ''}}" style="height: {{item.displayHeight}}rpx;"></view>
+          <text class="bar-label">{{item.showLabel ? item.label : ''}}</text>
+        </view>
+      </view>
+      <view class="chart-summary chart-summary-wrap"><text class="summary-dot"></text><text wx:if="{{!monthStats.emptySessions}}">本月 {{monthStats.sessionCount}} 次训练</text><text wx:else>本月暂无训练记录</text><text class="summary-separator">·</text><text wx:if="{{!monthStats.emptyVolume}}">训练量 {{monthStats.volumeKg}} kg×次</text><text wx:else>训练量暂无</text></view>
+    </view>
+    <view class="empty-card" wx:else>完成第一次训练后，就能看到你的训练节奏。</view>
+  </block>
+  <view class="chart-card heat-card" wx:else>
+    <view class="heat">
+      <view class="heat-days">
+        <view class="heat-month-spacer"></view>
+        <text wx:for="{{heatWeekdays}}" wx:key="*this">{{item}}</text>
+      </view>
+      <scroll-view class="heat-scroll" scroll-x scroll-left="{{heatScrollLeft}}" scroll-with-animation show-scrollbar="{{false}}">
+        <view class="heat-sheet" style="width: {{heatWidth}}rpx;">
+          <view class="heat-months">
+            <text wx:for="{{heatMonths}}" wx:key="id" style="left: {{item.left}}rpx;">{{item.label}}</text>
+          </view>
+          <view class="heat-cols">
+            <view class="heat-col" wx:for="{{heatWeeks}}" wx:key="id">
+              <view
+                wx:for="{{item.days}}"
+                wx:for-item="day"
+                wx:key="key"
+                class="heat-cell {{day.blank ? 'heat-future' : 'heat-' + day.level}} {{heatSelected === day.date ? 'heat-on' : ''}}"
+                data-date="{{day.date}}"
+                data-count="{{day.count}}"
+                bindtap="onHeatCell"
+              ></view>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+    <view class="heat-foot">
+      <text class="heat-range">{{heatRange}}{{heatTotal ? ' · ' + heatTotal + ' 次训练' : ' · 今年暂无训练'}}</text>
+      <view class="heat-scale">
+        <text>少</text>
+        <view class="heat-cell heat-0"></view>
+        <view class="heat-cell heat-1"></view>
+        <view class="heat-cell heat-2"></view>
+        <view class="heat-cell heat-3"></view>
+        <view class="heat-cell heat-4"></view>
+        <text>多</text>
+      </view>
+    </view>
+    <view class="heat-tip" wx:if="{{heatTip}}">{{heatTip}}</view>
+  </view>
 
   <block wx:if="{{highlights.length}}"><view class="section-head compact-head"><view class="section-title">近期训练亮点</view></view><view class="highlight-row"><view class="highlight-card" wx:for="{{highlights}}" wx:key="id"><view class="highlight-mark"></view><view class="card-title">{{item.name}}</view><view class="highlight-value">{{item.weight}}<text>kg</text><text class="highlight-times">× {{item.reps}}</text></view><view class="highlight-date">{{item.date}}</view></view></view></block>
 

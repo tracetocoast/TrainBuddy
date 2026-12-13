@@ -1,6 +1,6 @@
 const { it } = require('node:test')
 const assert = require('node:assert/strict')
-const { chartView, moveMonth } = require('../../miniprogram/utils/bodyInsights')
+const { chartView, moveMonth, presentMonthBars, presentYearHeat } = require('../../miniprogram/utils/bodyInsights')
 const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
@@ -63,6 +63,41 @@ it('empty data and equal-valued samples produce valid chart coordinates', () => 
   assert.equal(chart.metric.unit, '%')
   assert.equal(chart.latest, 20)
   assert.ok(chart.dots.every(point => point.y >= 30 && point.y <= 270))
+})
+
+it('month bars cover the current month and year heat uses Chinese labels', () => {
+  const sessions = [
+    { business_date: '2026-12-02', exercises: [{ sets: [{ state: 'done', actualWeight: 20, actualReps: 5 }, { state: 'done', actualWeight: 20, actualReps: 5 }] }] },
+    { business_date: '2026-12-02', exercises: [{ sets: [{ state: 'done', actualWeight: 10, actualReps: 8 }] }] },
+    { business_date: '2026-11-30', exercises: [{ sets: [{ state: 'done', actualWeight: 40, actualReps: 3 }] }] },
+    { business_date: '2026-01-05', exercises: [{ sets: [{ state: 'done' }] }] }
+  ]
+  const month = presentMonthBars(sessions, '2026-12-13')
+  assert.equal(month.bars.length, 31)
+  assert.equal(month.bars[0].label, '1')
+  assert.equal(month.bars[1].sets, 3)
+  assert.equal(month.sessionCount, 2)
+  assert.equal(month.volumeKg, 280)
+  assert.equal(month.bars.every(bar => /^\d+$/.test(bar.label)), true)
+  const heat = presentYearHeat(sessions, '2026-12-13')
+  assert.ok(heat.weeks.length >= 52 && heat.weeks.length <= 54)
+  assert.equal(heat.total, 4)
+  assert.equal(heat.rangeLabel, '2026年1月1日 – 12月13日')
+  assert.equal(heat.months.some(month => month.label === '1月'), true)
+  assert.equal(heat.months.some(month => month.label === '12月'), true)
+  assert.equal(JSON.stringify(heat).includes('Jan'), false)
+  const jan5 = heat.weeks.flatMap(week => week.days).find(day => day.date === '2026-01-05')
+  const dec2 = heat.weeks.flatMap(week => week.days).find(day => day.date === '2026-12-02')
+  const future = heat.weeks.flatMap(week => week.days).find(day => day.key === '2026-12-20')
+  assert.equal(jan5.count, 1)
+  assert.equal(jan5.level, 1)
+  assert.equal(dec2.count, 2)
+  assert.equal(dec2.level, 2)
+  assert.equal(future.blank, true)
+  assert.equal(future.date, '')
+  const todayWeek = heat.weeks.findIndex(week => week.days.some(day => day.key === '2026-12-13'))
+  assert.equal(heat.todayIndex, todayWeek)
+  assert.equal(heat.todayCount, 0)
 })
 
 it('calendar month navigation crosses year and leap-month boundaries', () => {

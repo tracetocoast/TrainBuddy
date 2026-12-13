@@ -4,6 +4,10 @@
   padding-bottom: calc(240rpx + env(safe-area-inset-bottom));
 }
 
+.workout-exec:not(.is-session) {
+  padding-bottom: calc(300rpx + env(safe-area-inset-bottom));
+}
+
 /* 微信原生 button 文字垂直居中：去掉默认行高偏移 */
 .page button,
 .workout-exec button {
@@ -29,10 +33,65 @@
   margin: 0 !important;
 }
 
+.hub-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 64rpx;
+  margin: 4rpx 0 28rpx;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.hub-tab {
+  width: auto !important;
+  min-height: 72rpx !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 8rpx 12rpx 18rpx !important;
+  background: transparent !important;
+  color: var(--muted);
+  border: none;
+  border-bottom: 4rpx solid transparent;
+  border-radius: 0;
+  font-size: 32rpx;
+  font-weight: 500;
+}
+
+.hub-tab.on {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+
+.plan-add-wrap {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(132rpx + env(safe-area-inset-bottom));
+  z-index: 90;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.plan-add {
+  width: 96rpx !important;
+  height: 96rpx !important;
+  min-height: 96rpx !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 50%;
+  background: var(--accent) !important;
+  color: #1a1a1a !important;
+  font-size: 56rpx;
+  font-weight: 500;
+  line-height: 1 !important;
+  pointer-events: auto;
+}
+
 .workout-entry-btns {
   display: grid;
   gap: 12rpx;
-  margin: 20rpx 0 8rpx;
+  margin: 8rpx 0 8rpx;
 }
 
 .draft-toggle { margin: 8rpx auto; }

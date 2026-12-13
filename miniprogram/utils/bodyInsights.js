@@ -162,6 +162,141 @@ function presentWeekBars(bars) {
   })
 }
 
+function pad2(n) {
+  return n < 10 ? '0' + n : '' + n
+}
+
+function startOfWeek(dateKey) {
+  const wd = time.toShanghaiParts(time.shanghaiLocalToMs(dateKey, '12:00')).weekday
+  return time.addDays(dateKey, wd === 0 ? -6 : 1 - wd)
+}
+
+function doneSetsOf(session) {
+  return (session.exercises || []).reduce((sum, ex) => {
+    return sum + (ex.sets || []).filter((set) => set.state === 'done').length
+  }, 0)
+}
+
+function volumeOf(session) {
+  let volume = 0
+  ;(session.exercises || []).forEach((ex) => {
+    ;(ex.sets || []).forEach((set) => {
+      if (set.state !== 'done' || set.actualWeight == null || set.actualReps == null) return
+      volume += Number(set.actualWeight) * Number(set.actualReps)
+    })
+  })
+  return volume
+}
+
+function monthBounds(todayKey) {
+  const p = time.parseDateKey(todayKey)
+  const from = p.y + '-' + pad2(p.m) + '-01'
+  const nextM = p.m === 12 ? 1 : p.m + 1
+  const nextY = p.m === 12 ? p.y + 1 : p.y
+  const to = time.addDays(nextY + '-' + pad2(nextM) + '-01', -1)
+  return { from, to }
+}
+
+/** 本月每天一根柱，高度按完成组数，和周柱同一口径 */
+function presentMonthBars(sessions, todayKey) {
+  const { from, to } = monthBounds(todayKey)
+  const setsByDate = Object.create(null)
+  let sessionCount = 0
+  let volume = 0
+  ;(sessions || []).forEach((session) => {
+    const date = session.business_date
+    if (!date || date < from || date > to) return
+    sessionCount += 1
+    setsByDate[date] = (setsByDate[date] || 0) + doneSetsOf(session)
+    volume += volumeOf(session)
+  })
+  const rows = []
+  let cursor = from
+  while (cursor <= to) {
+    const day = Number(cursor.slice(8, 10))
+    rows.push({
+      date: cursor,
+      label: String(day),
+      showLabel: day === 1 || day % 5 === 0,
+      sets: setsByDate[cursor] || 0
+    })
+    cursor = time.addDays(cursor, 1)
+  }
+  return {
+    bars: presentWeekBars(rows),
+    sessionCount,
+    volumeKg: Math.round(volume),
+    emptySessions: sessionCount === 0,
+    emptyVolume: volume === 0
+  }
+}
+
+function heatLevel(count) {
+  if (count <= 0) return 0
+  if (count === 1) return 1
+  if (count === 2) return 2
+  if (count === 3) return 3
+  return 4
+}
+
+/** 当年训练热力：周一列首，未来日期留白，月份用中文 */
+function presentYearHeat(sessions, todayKey) {
+  const year = Number(String(todayKey).slice(0, 4))
+  const jan1 = year + '-01-01'
+  const dec31 = year + '-12-31'
+  const counts = Object.create(null)
+  let total = 0
+  ;(sessions || []).forEach((session) => {
+    const date = session.business_date
+    if (!date || date < jan1 || date > dec31 || date > todayKey) return
+    counts[date] = (counts[date] || 0) + 1
+    total += 1
+  })
+  const cell = 26
+  const gap = 8
+  const weeks = []
+  const months = []
+  let todayIndex = -1
+  let cursor = startOfWeek(jan1)
+  const lastMonday = startOfWeek(dec31)
+  let index = 0
+  while (cursor <= lastMonday && index < 54) {
+    const days = []
+    let label = ''
+    for (let d = 0; d < 7; d++) {
+      const date = time.addDays(cursor, d)
+      const outside = date < jan1 || date > dec31
+      const future = !outside && date > todayKey
+      const count = outside || future ? 0 : (counts[date] || 0)
+      if (!outside && date.slice(8, 10) === '01') label = Number(date.slice(5, 7)) + '月'
+      days.push({
+        key: date,
+        date: outside || future ? '' : date,
+        count,
+        level: outside || future ? 0 : heatLevel(count),
+        blank: outside || future
+      })
+    }
+    if (label) months.push({ id: 'm' + index, label, left: index * (cell + gap) })
+    if (days.some((day) => day.key === todayKey)) todayIndex = index
+    weeks.push({ id: 'w' + index, days })
+    cursor = time.addDays(cursor, 7)
+    index += 1
+  }
+  const endShown = todayKey < dec31 ? todayKey : dec31
+  const end = time.parseDateKey(endShown)
+  const width = weeks.length * cell + Math.max(0, weeks.length - 1) * gap
+  return {
+    total,
+    rangeLabel: year + '年1月1日 – ' + end.m + '月' + end.day + '日',
+    weeks,
+    months,
+    width,
+    todayIndex,
+    todayCount: counts[todayKey] || 0
+  }
+}
+
 /**
  * 从已完成会话中提取近期最高负荷卡片。
  * 仅使用 actualWeight/actualReps 真实字段；无线上成绩则返回空。
@@ -199,4 +334,4 @@ function recentLoadHighlights(sessions) {
     .slice(0, 3)
 }
 
-module.exports = { chartView, moveMonth, presentWeekBars, recentLoadHighlights }
+module.exports = { chartView, moveMonth, presentWeekBars, presentMonthBars, presentYearHeat, recentLoadHighlights }

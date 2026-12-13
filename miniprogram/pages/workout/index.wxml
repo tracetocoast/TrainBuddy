@@ -1,8 +1,8 @@
 <page-meta background-color="{{pageBg}}" />
 <view class="page interaction-scope workout-exec {{session ? 'is-session' : ''}} {{reduced ? 'ix-reduced' : ''}} {{skinClass}}">
-  <view class="card sub" wx:if="{{loading}}">正在读取训练…</view>
-  <view class="ix-error" wx:if="{{loadError}}">{{loadError}}<button class="secondary" bindtap="onRetryLoad">重试</button></view>
-  <view class="ix-error" wx:if="{{saveError}}">{{saveError}}</view>
+  <view class="card sub" wx:if="{{loading && hubTab === 'train'}}">正在读取训练…</view>
+  <view class="ix-error" wx:if="{{loadError && hubTab === 'train'}}">{{loadError}}<button class="secondary" bindtap="onRetryLoad">重试</button></view>
+  <view class="ix-error" wx:if="{{saveError && hubTab === 'train'}}">{{saveError}}</view>
 
   <view class="top" wx:if="{{!session}}">
     <view class="brand">
@@ -12,35 +12,51 @@
   </view>
 
   <block wx:if="{{!session}}">
-    <view class="eyebrow">TRAINING LOG</view>
-    <view class="title">训练</view>
-    <view class="workout-entry-btns">
-      <button wx:if="{{resumableSession}}" class="primary" bindtap="onResumeTraining" disabled="{{loading || loadError}}">继续上次训练</button>
-      <button class="{{resumableSession ? 'secondary' : 'primary'}}" bindtap="onNewTraining" disabled="{{loading || loadError}}">新建训练</button>
+    <view class="hub-tabs">
+      <button class="hub-tab {{hubTab === 'train' ? 'on' : ''}}" data-tab="train" bindtap="onHubTab">训练</button>
+      <button class="hub-tab {{hubTab === 'diary' ? 'on' : ''}}" data-tab="diary" bindtap="onHubTab">记录</button>
     </view>
-    <button class="link draft-toggle" wx:if="{{resumableSessions.length > 1}}" bindtap="onToggleDrafts" aria-expanded="{{showDrafts}}">{{showDrafts ? '收起未完成训练' : '查看未完成训练（' + resumableSessions.length + '）'}}</button>
-    <view wx:if="{{showDrafts && resumableSessions.length > 1}}" class="draft-list">
-      <button class="draft-row" wx:for="{{resumableSessions}}" wx:key="session_id" data-id="{{item.session_id}}" bindtap="onResumeTraining">
-        <text>{{item.title}}</text>
-        <text class="sub">{{item.business_date}} · {{item.exercises.length}} 个动作<text wx:if="{{item.exercises.length}}"> · {{item.exercises[0].name}}</text></text>
-      </button>
-    </view>
-    <button class="link" wx:if="{{!resumableSession}}" bindtap="goPlans">从模板开始</button>
-    <report-history section="latest"/>
-    <view class="head">
-      <view class="head-title">我的待练计划</view>
-      <button class="link" bindtap="goExercises">动作库 ↗</button>
-    </view>
-    <view class="card" wx:for="{{plans}}" wx:key="plan_id">
-      <view class="card-title">{{item.published.title}}</view>
-      <view class="sub">{{item.scheduleText || '今日待练'}} · v{{item.published.version}}</view>
-      <button class="primary" style="width:100%;margin-top:16rpx" data-id="{{item.plan_id}}" bindtap="onStart">开始训练</button>
-    </view>
-    <view class="card sub" wx:if="{{!plans.length && !hasPublishedPlans}}">还没有训练计划。去动作库挑选动作，或先体验入门模板。</view>
-    <view class="card sub" wx:if="{{!plans.length && hasPublishedPlans}}">今日没有待练计划。非今日安排或已完成的可到「全部计划」查看与调整日期。</view>
-    <button class="secondary" style="width:100%;margin-top:16rpx" bindtap="onEnsureDefault" wx:if="{{!plans.length && !hasPublishedPlans}}">体验下肢训练模板</button>
-    <button class="secondary" style="width:100%;margin-top:16rpx" bindtap="goPlans" wx:if="{{!plans.length && hasPublishedPlans}}">查看全部计划</button>
-    <report-history section="history"/>
+
+    <block wx:if="{{hubTab === 'train'}}">
+      <view class="head">
+        <view class="head-title">当日训练</view>
+        <button class="link" bindtap="goExercises">动作库 ↗</button>
+      </view>
+      <view class="workout-entry-btns">
+        <button wx:if="{{resumableSession}}" class="primary" bindtap="onResumeTraining" disabled="{{loading || loadError}}">继续上次训练</button>
+        <button class="{{resumableSession ? 'secondary' : 'primary'}}" bindtap="onNewTraining" disabled="{{loading || loadError}}">开始训练</button>
+      </view>
+      <button class="link" wx:if="{{!resumableSession}}" bindtap="goPlans">从模板开始</button>
+      <button class="link draft-toggle" wx:if="{{resumableSessions.length > 1}}" bindtap="onToggleDrafts" aria-expanded="{{showDrafts}}">{{showDrafts ? '收起未完成训练' : '查看未完成训练（' + resumableSessions.length + '）'}}</button>
+      <view wx:if="{{showDrafts && resumableSessions.length > 1}}" class="draft-list">
+        <button class="draft-row" wx:for="{{resumableSessions}}" wx:key="session_id" data-id="{{item.session_id}}" bindtap="onResumeTraining">
+          <text>{{item.title}}</text>
+          <text class="sub">{{item.business_date}} · {{item.exercises.length}} 个动作<text wx:if="{{item.exercises.length}}"> · {{item.exercises[0].name}}</text></text>
+        </button>
+      </view>
+      <view class="card" wx:for="{{plans}}" wx:key="plan_id">
+        <view class="card-title">{{item.published.title}}</view>
+        <view class="sub">{{item.scheduleText || '今日待练'}} · v{{item.published.version}}</view>
+        <button class="primary" style="width:100%;margin-top:16rpx" data-id="{{item.plan_id}}" bindtap="onStart">开始训练</button>
+      </view>
+      <view class="card sub" wx:if="{{!plans.length && !loading}}">今天没有需要完成的训练。</view>
+
+      <view class="head">
+        <view class="head-title">我的训练计划</view>
+        <button class="link" bindtap="goPlans">全部计划</button>
+      </view>
+      <view class="card" wx:for="{{planLibrary}}" wx:key="plan_id" data-id="{{item.plan_id}}" bindtap="onOpenPlan">
+        <view class="card-title">{{item.published.title}}</view>
+        <view class="sub">{{item.scheduleText || '未设置日期'}} · v{{item.published.version}}</view>
+      </view>
+      <view class="card sub" wx:if="{{!planLibrary.length && !loading}}">还没有训练计划。点下方加号新建，或先体验入门模板。</view>
+      <button class="secondary" style="width:100%;margin-top:16rpx" bindtap="onEnsureDefault" wx:if="{{!planLibrary.length && !loading}}">体验下肢训练模板</button>
+      <view class="plan-add-wrap">
+        <button class="plan-add" bindtap="onCreatePlan" disabled="{{creatingPlan}}" aria-label="新增训练计划">＋</button>
+      </view>
+    </block>
+
+    <daily-diary wx:if="{{hubTab === 'diary'}}" />
   </block>
 
   <block wx:else>

@@ -2,6 +2,7 @@
   "navigationBarTitleText": "成长",
   "usingComponents": {
     "bottom-nav": "/components/bottom-nav/index",
-    "brand-logo": "/components/brand-logo/index"
+    "brand-logo": "/components/brand-logo/index",
+    "tilt-card": "/components/tilt-card/index"
   }
 }
