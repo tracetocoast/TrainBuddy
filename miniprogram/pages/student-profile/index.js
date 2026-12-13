@@ -24,8 +24,11 @@ Page({
   data: {
     showHealth: false,
     trainingHistory: [],
+    historyPreview: [],
+    historyRest: [],
     trainingLoading: false,
     trainingError: '',
+    historyMoreOpen: false,
     studentId: '',
     studentName: '',
     studentAvatar: '?',
@@ -182,6 +185,9 @@ Page({
       .catch(err => app.toast(err.message || '点评加载失败'))
   },
   onToggleHealth() { this.setData({ showHealth: !this.data.showHealth }) },
+  onOpenHistoryMore() { this.setData({ historyMoreOpen: true }) },
+  onCloseHistoryMore() { this.setData({ historyMoreOpen: false }) },
+  swallow() {},
   reloadTraining() {
     const studentId = this.data.studentId
     const generation = this._trainingGeneration = (this._trainingGeneration || 0) + 1
@@ -205,7 +211,12 @@ Page({
                   : ''
             })
           )
-        this.setData({ trainingHistory: rows })
+        this.setData({
+          trainingHistory: rows,
+          historyPreview: rows.slice(0, 5),
+          historyRest: rows.slice(5),
+          historyMoreOpen: rows.length > 5 ? this.data.historyMoreOpen : false
+        })
       })
       .catch((err) => {
         if (generation === this._trainingGeneration) {

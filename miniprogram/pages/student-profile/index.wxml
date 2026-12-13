@@ -14,27 +14,6 @@
     <button class="secondary" bindtap="goPlans">训练计划</button>
   </view>
 
-  <!-- 训练历史 -->
-  <view class="section-block">
-    <view class="head"><view class="head-title">训练历史</view></view>
-    <view class="ui-state" wx:if="{{trainingLoading}}">正在读取训练记录…</view>
-    <view class="ui-state ui-state-error" wx:if="{{trainingError}}">{{trainingError}}<button class="link" bindtap="reloadTraining">重试</button></view>
-    <view class="timeline" wx:if="{{trainingHistory.length}}">
-      <view class="timeline-item" wx:for="{{trainingHistory}}" wx:key="session_id">
-        <view class="timeline-rail"><view class="timeline-dot"></view><view class="timeline-line"></view></view>
-        <view class="timeline-body">
-          <view class="timeline-date">{{item.business_date}}</view>
-          <view class="profile-card">
-            <view class="card-title">{{item.title}}</view>
-            <view class="sub" wx:if="{{item.setLabel}}">{{item.setLabel}}</view>
-            <view class="note-block" wx:if="{{item.notePreview}}">教练建议：{{item.notePreview}}</view>
-          </view>
-        </view>
-      </view>
-    </view>
-    <view class="ui-state" wx:if="{{!trainingLoading && !trainingError && !trainingHistory.length}}">暂无可查看的训练记录；未共享不等于未训练。</view>
-  </view>
-
   <!-- 按日共享 -->
   <view class="section-block">
     <view class="head">
@@ -158,8 +137,47 @@
     </view>
   </view>
 
+  <!-- 训练历史：页面只预览最近 5 条，其余在弹层里 -->
+  <view class="section-block">
+    <view class="head"><view class="head-title">训练历史</view></view>
+    <view class="ui-state" wx:if="{{trainingLoading}}">正在读取训练记录…</view>
+    <view class="ui-state ui-state-error" wx:if="{{trainingError}}">{{trainingError}}<button class="link" bindtap="reloadTraining">重试</button></view>
+    <view class="timeline" wx:if="{{historyPreview.length}}">
+      <template wx:for="{{historyPreview}}" wx:key="session_id" is="profileHistoryItem" data="{{...item}}" />
+    </view>
+    <button class="link history-more" wx:if="{{historyRest.length}}" bindtap="onOpenHistoryMore">查看更多</button>
+    <view class="ui-state" wx:if="{{!trainingLoading && !trainingError && !trainingHistory.length}}">暂无可查看的训练记录；未共享不等于未训练。</view>
+  </view>
+
   <view class="twobtn" style="margin-top:24rpx">
     <button class="secondary" bindtap="goRecord">课后记录</button>
     <button class="secondary" bindtap="goBack">返回学员列表</button>
   </view>
+
+  <view class="history-mask" wx:if="{{historyMoreOpen}}">
+    <view class="history-backdrop" bindtap="onCloseHistoryMore" catchtouchmove="swallow"></view>
+    <view class="history-sheet">
+      <view class="history-sheet-head">
+        <view class="head-title">更多训练记录</view>
+        <view class="link" bindtap="onCloseHistoryMore">关闭</view>
+      </view>
+      <scroll-view class="history-sheet-scroll" scroll-y show-scrollbar="{{false}}">
+        <template wx:for="{{historyRest}}" wx:key="session_id" is="profileHistoryItem" data="{{...item}}" />
+      </scroll-view>
+    </view>
+  </view>
 </view>
+
+<template name="profileHistoryItem">
+  <view class="timeline-item">
+    <view class="timeline-rail"><view class="timeline-dot"></view><view class="timeline-line"></view></view>
+    <view class="timeline-body">
+      <view class="timeline-date">{{business_date}}</view>
+      <view class="profile-card">
+        <view class="card-title">{{title}}</view>
+        <view class="sub" wx:if="{{setLabel}}">{{setLabel}}</view>
+        <view class="note-block" wx:if="{{notePreview}}">教练建议：{{notePreview}}</view>
+      </view>
+    </view>
+  </view>
+</template>

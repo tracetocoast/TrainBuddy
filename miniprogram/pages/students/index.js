@@ -4,6 +4,69 @@ const { canCoachReadStudent } = require('../../utils/permission')
 const bindingApi = require('../../services/bindingApi')
 const bookingApi = require('../../services/bookingApi')
 const trainingApi = require('../../services/trainingApi')
+const time = require('../../utils/time')
+
+function weekdayOffset(dateKey) {
+  const wd = time.toShanghaiParts(time.shanghaiLocalToMs(dateKey, '12:00')).weekday
+  return (wd + 6) % 7
+}
+
+function slimSessions(list) {
+  return (list || [])
+    .filter((item) => item && item.status !== 'abandoned' && item.business_date)
+    .map((item) => ({
+      session_id: item.session_id || item.id || item.business_date + '-' + (item.title || ''),
+      business_date: item.business_date,
+      title: item.title || '训练',
+      notePreview: String(item.public_note || '').trim(),
+      setLabel:
+        item.done_sets != null || item.total_sets != null
+          ? (item.done_sets != null ? item.done_sets : '—') +
+            ' / ' +
+            (item.total_sets != null ? item.total_sets : '—') +
+            ' 组'
+          : '',
+      statusLabel:
+        item.status === 'completed' ? '已完成' : item.status === 'in_progress' ? '进行中' : ''
+    }))
+}
+
+function calendarView(sessions, weekAnchor, selectedDate, today) {
+  const monday = time.addDays(weekAnchor, -weekdayOffset(weekAnchor))
+  const counts = {}
+  ;(sessions || []).forEach((item) => {
+    counts[item.business_date] = (counts[item.business_date] || 0) + 1
+  })
+  const yesterday = time.addDays(today, -1)
+  const tomorrow = time.addDays(today, 1)
+  const weekDays = []
+  for (let i = 0; i < 7; i++) {
+    const key = time.addDays(monday, i)
+    const label = time.formatDateLabel(key)
+    let mark = String(label.weekday || '').replace('周', '')
+    if (key === today) mark = '今'
+    else if (key === yesterday) mark = '昨'
+    else if (key === tomorrow) mark = '明'
+    weekDays.push({
+      dateKey: key,
+      mark,
+      day: String(label.day).replace(/^0/, ''),
+      selected: key === selectedDate,
+      hasContent: !!counts[key]
+    })
+  }
+  const start = time.formatDateLabel(monday)
+  const end = time.formatDateLabel(time.addDays(monday, 6))
+  const selectedLabel = time.formatDateLabel(selectedDate)
+  return {
+    weekAnchor,
+    selectedDate,
+    weekDays,
+    weekLabel: start.month + '月' + Number(start.day) + '日 – ' + end.month + '月' + Number(end.day) + '日',
+    dayTitle: selectedLabel.month + '月' + Number(selectedLabel.day) + '日',
+    dayCards: (sessions || []).filter((item) => item.business_date === selectedDate)
+  }
+}
 
 function coachIdOf(app) {
   return (
@@ -38,7 +101,22 @@ Page({
     showDiagnostics: false,
     diagnosticsAllowed: false,
     loading: false,
-    error: ''
+    error: '',
+    wheelOpen: false,
+    wheelItems: [],
+    selectedId: '',
+    selectedName: '',
+    selectedAvatar: '',
+    selectedMeta: '',
+    selectedScope: '',
+    selectedAttention: '',
+    today: '',
+    weekAnchor: '',
+    selectedDate: '',
+    weekDays: [],
+    weekLabel: '',
+    dayTitle: '',
+    dayCards: []
   },
 
   onLoad(query) {
@@ -123,6 +201,7 @@ Page({
         })
 
         const list = bound || []
+        const sessionsByStudent = {}
         return Promise.all(
           list.map((b) =>
             trainingApi
@@ -138,6 +217,7 @@ Page({
                 const draftOpen = sessions.some(
                   (s) => s.status !== 'completed' && !s.shared_at && s.status !== 'abandoned'
                 )
+                sessionsByStudent[b.studentId] = slimSessions(sessions)
                 return this.presentStudent(b, {
                   pendingBookings: pendingByStudent[b.studentId] || 0,
                   pendingChanges: changeByStudent[b.studentId] || 0,
@@ -154,20 +234,36 @@ Page({
                 })
               )
           )
-        )
+        ).then((students) => ({ students, sessionsByStudent }))
       })
-      .then((all) => {
-        if (generation !== this._reloadGeneration || !all) return
+      .then((packed) => {
+        if (generation !== this._reloadGeneration || !packed) return
+        const all = packed.students
+        this._sessionsByStudent = packed.sessionsByStudent
         const todoCount = all.filter((s) => s.needsAttention).length
+        const today = time.todayKey()
+        const chosen =
+          all.find((item) => item.studentId === this.data.selectedId) ||
+          all.find((item) => item.studentId === app.globalData.activeSubjectId) ||
+          all[0] ||
+          null
         this.setData({
           all,
           todoCount,
+          today,
+          wheelItems: all.map((item) => ({
+            value: item.studentId,
+            label: item.name || '学员',
+            avatar: item.avatar || '?',
+            attention: !!item.needsAttention
+          })),
           keyword: this.data.keyword,
           probeResult: '',
           loading: false,
           error: ''
         })
         this.applyFilter()
+        this.showStudent(chosen)
       })
       .catch((err) => {
         if (generation !== this._reloadGeneration) return
@@ -192,6 +288,117 @@ Page({
 
   onToggleDiagnostics() {
     if (this.data.diagnosticsAllowed) this.setData({ showDiagnostics: !this.data.showDiagnostics })
+  },
+
+  sessionsOf(studentId) {
+    return (this._sessionsByStudent && this._sessionsByStudent[studentId]) || []
+  },
+
+  showStudent(student) {
+    if (!student) {
+      this.setData({
+        selectedId: '',
+        selectedName: '',
+        selectedAvatar: '',
+        selectedMeta: '',
+        selectedScope: '',
+        selectedAttention: '',
+        weekDays: [],
+        weekLabel: '',
+        dayTitle: '',
+        dayCards: []
+      })
+      return
+    }
+    const today = this.data.today || time.todayKey()
+    const selectedDate = this.data.selectedDate || today
+    const weekAnchor = this.data.weekAnchor || today
+    const app = getApp()
+    app.globalData.activeSubjectId = student.studentId
+    app.globalData.student = student.name
+    this.setData(
+      Object.assign(
+        {
+          selectedId: student.studentId,
+          selectedName: student.name || '学员',
+          selectedAvatar: student.avatar || '?',
+          selectedMeta: [student.statusLabel, student.lastTrainLabel].filter(Boolean).join(' · '),
+          selectedScope: student.scopeLabel || '',
+          selectedAttention: student.attentionLabel || ''
+        },
+        calendarView(this.sessionsOf(student.studentId), weekAnchor, selectedDate, today)
+      )
+    )
+  },
+
+  onToggleWheel() {
+    if (!(this.data.wheelItems || []).length) return
+    this.setData({ wheelOpen: !this.data.wheelOpen })
+  },
+
+  swallow() {},
+
+  onPickStudent(e) {
+    const studentId = e.detail && e.detail.value
+    if (!studentId || studentId === this.data.selectedId) return
+    const student = (this.data.all || []).find((item) => item.studentId === studentId)
+    if (student) this.showStudent(student)
+  },
+
+  onPickDate(e) {
+    const key = e.currentTarget.dataset.key
+    if (!key || !this.data.selectedId || key === this.data.selectedDate) return
+    const today = this.data.today || time.todayKey()
+    this.setData(
+      calendarView(this.sessionsOf(this.data.selectedId), this.data.weekAnchor || today, key, today)
+    )
+  },
+
+  onShiftWeek(e) {
+    if (!this.data.selectedId) return
+    const dir = Number(e.currentTarget.dataset.dir) || 0
+    if (!dir) return
+    const today = this.data.today || time.todayKey()
+    const anchor = time.addDays(this.data.weekAnchor || today, dir * 7)
+    const selected = time.addDays(this.data.selectedDate || today, dir * 7)
+    this.setData(calendarView(this.sessionsOf(this.data.selectedId), anchor, selected, today))
+  },
+
+  rememberStudent() {
+    const app = getApp()
+    app.globalData.activeSubjectId = this.data.selectedId
+    app.globalData.student = this.data.selectedName
+    if (typeof app.persist === 'function') app.persist()
+  },
+
+  requireStudent() {
+    if (this.data.selectedId) return true
+    getApp().toast('请先选择学员')
+    return false
+  },
+
+  goPlans() {
+    if (!this.requireStudent()) return
+    this.rememberStudent()
+    wx.navigateTo({ url: '/pages/plans/index' })
+  },
+
+  goRecord() {
+    if (!this.requireStudent()) return
+    this.rememberStudent()
+    wx.navigateTo({ url: '/pages/record/index' })
+  },
+
+  goProfile() {
+    if (!this.requireStudent()) return
+    this.rememberStudent()
+    wx.navigateTo({
+      url:
+        '/pages/student-profile/index?studentId=' +
+        this.data.selectedId +
+        '&name=' +
+        encodeURIComponent(this.data.selectedName || '')
+    })
   },
 
   goInvite() {

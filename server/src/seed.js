@@ -108,9 +108,87 @@ function seed(store) {
   })
 
   exerciseService.seedExerciseCatalog(state)
+  ensureDemoRoster(state)
 
   state.seeded = true
   store.persist()
+}
+
+const DEMO_STUDENTS = [
+  { userId: 'u_stu_003', displayName: '许安然' },
+  { userId: 'u_stu_004', displayName: '沈知夏' },
+  { userId: 'u_stu_005', displayName: '何予白' },
+  { userId: 'u_stu_006', displayName: '江晚宁' },
+  { userId: 'u_stu_007', displayName: '梁清和' },
+  { userId: 'u_stu_008', displayName: '苏星迟' }
+]
+
+/** 给演示教练林野补齐测试学员。已有账号和绑定不会重复写入。 */
+function ensureDemoRoster(state) {
+  if (!state) return false
+  if (!Array.isArray(state.users)) state.users = []
+  if (!Array.isArray(state.userRoles)) state.userRoles = []
+  if (!Array.isArray(state.bindings)) state.bindings = []
+  let changed = false
+  DEMO_STUDENTS.forEach((row) => {
+    const existing = state.users.find((user) => user.userId === row.userId)
+    if (!existing) {
+      state.users.push({
+        userId: row.userId,
+        displayName: row.displayName,
+        wechatSubject: 'mock_openid_' + row.userId,
+        status: 'active',
+        coachProfile: null,
+        createdAt: time.nowMs()
+      })
+      entitlementService.seedTrialForUser(state, row.userId)
+      changed = true
+    }
+    if (
+      !state.userRoles.some(
+        (role) => role.userId === row.userId && role.role === 'student' && role.status === 'active'
+      )
+    ) {
+      state.userRoles.push({
+        userId: row.userId,
+        role: 'student',
+        status: 'active',
+        grantedBy: 'system'
+      })
+      changed = true
+    }
+    const bound = state.bindings.some(
+      (binding) =>
+        binding.studentId === row.userId &&
+        binding.coachUserId === 'u_coach_001' &&
+        binding.status === 'active'
+    )
+    if (!bound) {
+      state.bindings.push({
+        id: 'bind_demo_' + row.userId,
+        coachUserId: 'u_coach_001',
+        coachId: 'coach_001',
+        coachName: '林野',
+        studentId: row.userId,
+        studentName: row.displayName,
+        status: 'active',
+        isPrimary: true,
+        boundAt: time.nowMs(),
+        endedAt: null,
+        scopes: {
+          workout_self: true,
+          meal: true,
+          body_state: true,
+          special: true,
+          posture_report: true,
+          raw_photo: false
+        },
+        mediaAccessRevoked: false
+      })
+      changed = true
+    }
+  })
+  return changed
 }
 
 function makeRule(coachId, weekday, startLocal, endLocal) {
@@ -129,4 +207,4 @@ function makeRule(coachId, weekday, startLocal, endLocal) {
   }
 }
 
-module.exports = { seed, hashToken }
+module.exports = { seed, hashToken, ensureDemoRoster }

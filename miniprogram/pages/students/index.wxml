@@ -1,59 +1,54 @@
 <page-meta background-color="{{pageBg}}" />
-<view class="page coach-scope students-page {{skinClass}}">
-  <view class="students-header">
-    <view>
-      <view class="title">学员</view>
-      <view class="sub">训练记录与下一轮计划</view>
-    </view>
-    <button class="link" bindtap="goInvite">邀请学员</button>
-  </view>
-
-  <view class="ui-state" wx:if="{{loading}}">正在同步学员…</view>
+<view class="page coach-scope students-page {{wheelOpen ? 'is-wheel' : ''}} {{skinClass}}">
+  <view class="ui-state" wx:if="{{loading && !selectedId}}">正在同步学员…</view>
   <view class="ui-state ui-state-error" wx:if="{{error}}">{{error}}<button class="link" bindtap="reload">重试加载</button></view>
 
-  <view class="student-search">
-    <ui-icon name="search" size="36"/>
-    <input
-      class="search-input"
-      placeholder="搜索已绑定学员姓名…"
-      value="{{keyword}}"
-      bindinput="onSearch"
-      confirm-type="search"
-      aria-label="搜索已绑定学员"
-    />
-  </view>
-
-  <view class="stu-filter">
-    <button class="stu-filter-btn {{filterMode === 'all' ? 'on' : ''}}" data-mode="all" bindtap="onFilterMode">全部</button>
-    <button class="stu-filter-btn {{filterMode === 'todo' ? 'on' : ''}}" data-mode="todo" bindtap="onFilterMode">
-      待处理{{todoCount ? ' · ' + todoCount : ''}}
-    </button>
-  </view>
-
-  <button
-    class="student-card {{item.needsAttention ? 'needs-attention' : ''}}"
-    wx:for="{{filtered}}"
-    wx:key="studentId"
-    data-id="{{item.studentId}}"
-    data-name="{{item.name}}"
-    bindtap="onOpenStudent"
-    hover-class="student-card-press"
-  >
-    <view class="student-avatar">{{item.avatar}}</view>
-    <view class="student-main">
-      <view class="student-name-row">
-        <text class="card-title">{{item.name}}</text>
-        <text class="statuspill statuspill-{{item.statusTone}}">{{item.statusLabel}}</text>
+  <block wx:if="{{selectedId}}">
+    <view class="stu-hero">
+      <view class="stu-hero-main">
+        <view class="stu-name">{{selectedName}}</view>
+        <view class="stu-meta" wx:if="{{selectedMeta}}">{{selectedMeta}}</view>
+        <view class="stu-scope" wx:if="{{selectedScope}}">{{selectedScope}}</view>
+        <view class="attention-line" wx:if="{{selectedAttention}}">{{selectedAttention}}</view>
       </view>
-      <view class="sub {{item.lastTrainEmpty ? 'is-empty' : ''}}">{{item.lastTrainLabel}}</view>
-      <view class="sub soft">{{item.scopeLabel}}</view>
-      <view class="attention-line" wx:if="{{item.attentionLabel}}">{{item.attentionLabel}}</view>
+      <view class="stu-avatar">{{selectedAvatar}}</view>
     </view>
-    <ui-icon name="chevron" size="32"/>
-  </button>
 
-  <view class="quiet-empty" wx:if="{{!loading && !error && !filtered.length}}">
-    {{keyword ? '没有找到匹配的学员，请换个关键词。' : (filterMode === 'todo' ? '当前没有待处理事项。' : '暂无绑定学员，邀请学员后即可开始记录。')}}
+    <view class="week-head">
+      <button class="week-shift" data-dir="-1" bindtap="onShiftWeek" hover-class="none">‹</button>
+      <view class="week-label">{{weekLabel}}</view>
+      <button class="week-shift" data-dir="1" bindtap="onShiftWeek" hover-class="none">›</button>
+    </view>
+    <view class="stu-dates">
+      <button
+        wx:for="{{weekDays}}"
+        wx:key="dateKey"
+        class="day-btn {{item.selected ? 'on' : ''}}"
+        data-key="{{item.dateKey}}"
+        bindtap="onPickDate"
+        hover-class="none"
+      >
+        <text class="day-mark">{{item.mark}}</text>
+        <text class="day-num">{{item.day}}</text>
+        <view class="day-dot {{item.hasContent ? 'is-on' : ''}}"></view>
+      </button>
+    </view>
+
+    <view class="day-heading">{{dayTitle}} · 训练内容</view>
+    <view class="day-card" wx:for="{{dayCards}}" wx:key="session_id">
+      <view class="day-card-title">
+        <text>{{item.title}}</text>
+        <text class="day-status" wx:if="{{item.statusLabel}}">{{item.statusLabel}}</text>
+      </view>
+      <view class="sub" wx:if="{{item.setLabel}}">{{item.setLabel}}</view>
+      <view class="day-note" wx:if="{{item.notePreview}}">{{item.notePreview}}</view>
+    </view>
+    <view class="quiet-empty" wx:if="{{!dayCards.length}}">这一天没有训练记录。</view>
+  </block>
+
+  <view class="quiet-empty" wx:if="{{!loading && !error && !selectedId}}">
+    暂无绑定学员，邀请学员后即可开始记录。
+    <button class="secondary invite-btn" bindtap="goInvite">邀请学员</button>
   </view>
 
   <view class="diagnostic-tools" wx:if="{{diagnosticsAllowed}}">
@@ -86,5 +81,25 @@
       </view>
     </block>
   </view>
-<bottom-nav active="students" />
+
+  <button
+    class="arc-handle {{wheelOpen ? 'is-open' : ''}}"
+    wx:if="{{wheelItems.length}}"
+    bindtap="onToggleWheel"
+    hover-class="none"
+    aria-label="{{wheelOpen ? '收起学员转盘' : '打开学员转盘'}}"
+  >
+    <view class="arc-chevron"></view>
+  </button>
+
+  <view class="wheel-layer" wx:if="{{wheelOpen}}" catchtouchmove="swallow">
+    <arc-picker class="wheel" items="{{wheelItems}}" value="{{selectedId}}" bindchange="onPickStudent" />
+  </view>
+
+  <view class="stu-dock">
+    <button class="secondary" bindtap="goPlans">计划</button>
+    <button class="secondary" bindtap="goRecord">记录</button>
+    <button class="secondary" bindtap="goProfile">档案</button>
+  </view>
+  <bottom-nav active="students" />
 </view>

@@ -2,13 +2,14 @@ const path = require('path')
 const express = require('express')
 const cors = require('cors')
 const { MemoryStore } = require('./store/memoryStore')
-const { seed } = require('./seed')
+const { seed, ensureDemoRoster } = require('./seed')
 const { attachRequestId, errorHandler } = require('./middleware/errors')
 const { buildRouter } = require('./routes')
 
 function createApp(options = {}) {
   const store = options.store || new MemoryStore(options.storeFile)
   if (!store.state.seeded) seed(store)
+  if (ensureDemoRoster(store.state)) store.persist()
 
   const app = express()
   app.locals.store = store
