@@ -5,6 +5,7 @@
   "backgroundColor": "#fafbf7",
   "usingComponents": {
     "bottom-nav": "/components/bottom-nav/index",
-    "brand-logo": "/components/brand-logo/index"
+    "brand-logo": "/components/brand-logo/index",
+    "ui-dialog": "/components/ui-dialog/index"
   }
 }

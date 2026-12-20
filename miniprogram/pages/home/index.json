@@ -5,6 +5,7 @@
     "bottom-nav": "/components/bottom-nav/index",
     "brand-logo": "/components/brand-logo/index",
     "friend-window": "/components/friend-window/index",
-    "report-history": "/components/report-history/index"
+    "ui-dialog": "/components/ui-dialog/index",
+    "tilt-card": "/components/tilt-card/index"
   }
 }

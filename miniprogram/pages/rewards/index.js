@@ -1,4 +1,5 @@
 const pointsApi = require('../../services/pointsApi')
+const dialog = require('../../utils/dialog')
 
 Page({
   data: { items: [], available: 0, loading: true, error: '', busy: false },
@@ -24,21 +25,20 @@ Page({
       this.setData({ error: '积分不足，无法兑换。' })
       return
     }
-    wx.showModal({
+    dialog.confirm({
       title: '确认兑换',
-      content: item.title + '\n' + item.description + '\n将扣除 ' + item.points_price + ' 积分。',
-      success: (res) => {
-        if (!res.confirm) return
-        this.setData({ busy: true, error: '' })
-        pointsApi.redeem(item.sku, 'redeem_' + item.sku + '_' + Date.now())
-          .then((order) => {
-            this.setData({ busy: false })
-            wx.navigateTo({ url: '/pages/redemption-detail/index?id=' + order.order_id })
-          })
-          .catch((err) => {
-            this.setData({ busy: false, error: (err && err.message) || '兑换失败，请重试' })
-          })
-      }
+      content: item.title + '\n' + item.description + '\n将扣除 ' + item.points_price + ' 积分。'
+    }).then((res) => {
+      if (!res.confirm) return
+      this.setData({ busy: true, error: '' })
+      pointsApi.redeem(item.sku, 'redeem_' + item.sku + '_' + Date.now())
+        .then((order) => {
+          this.setData({ busy: false })
+          wx.navigateTo({ url: '/pages/redemption-detail/index?id=' + order.order_id })
+        })
+        .catch((err) => {
+          this.setData({ busy: false, error: (err && err.message) || '兑换失败，请重试' })
+        })
     })
   }
 })

@@ -1,4 +1,7 @@
 {
   "navigationBarTitleText": "编辑训练计划",
-  "usingComponents": { "training-number-control": "/components/training-number-control/index" }
+  "usingComponents": {
+    "training-number-control": "/components/training-number-control/index",
+    "ui-dialog": "/components/ui-dialog/index"
+  }
 }

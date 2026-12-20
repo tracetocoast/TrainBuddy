@@ -48,4 +48,5 @@
 
     <button class="primary" style="width:100%;margin-top:28rpx" bindtap="onAccept">确认绑定</button>
   </block>
+  <ui-dialog id="ui-dialog" />
 </view>

@@ -22,9 +22,10 @@ test('real HTTP: booking controller keeps a server-pending request pending and d
       if (response.status >= 400) throw response.body.error
       return response.body
     } }
+    const dialog = { alert() { return Promise.resolve({ confirm: true }) }, confirm() { return Promise.resolve({ confirm: true }) } }
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../miniprogram/pages/booking/index.js'), 'utf8'), {
-      Page(p) { page = p }, setInterval: () => 1, clearInterval() {}, getApp: () => app, wx: { showModal() {} },
-      require: id => id.includes('interaction') ? interaction : id.includes('scheduleConfig') ? require('../../miniprogram/utils/scheduleConfig') : id.includes('bookingApi') ? api : {}
+      Page(p) { page = p }, setInterval: () => 1, clearInterval() {}, getApp: () => app, wx: { navigateTo() {} },
+      require: id => id.includes('dialog') ? dialog : id.includes('interaction') ? interaction : id.includes('scheduleConfig') ? require('../../miniprogram/utils/scheduleConfig') : id.includes('bookingApi') ? api : {}
     })
     page.setData = function (values) { Object.assign(this.data, values) }; page.refresh = () => {}
     page.setData({ coachId: 'coach_001' })
@@ -59,15 +60,22 @@ test('real HTTP: native workout controller saves decimal sets, advances and fina
       finalizeSession: (app, sid, opts) => {
         finalizePromise = adapt('POST', '/sessions/' + sid + '/finalize', { completion_key: opts.completionKey, base_revision: opts.baseRevision, share: false }, { 'Idempotency-Key': opts.completionKey })
         return finalizePromise
-      }
+      },
+      listSessions: async () => ({ data: [] }),
+      listPlansForStudent: async () => ({ data: [] })
+    }
+    const dialog = {
+      confirm() { return Promise.resolve({ confirm: true }) },
+      alert() { return Promise.resolve({ confirm: true }) }
     }
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../miniprogram/pages/workout/index.js'), 'utf8'), {
       Page(p) { page = p }, setInterval: () => 1, clearInterval() {}, getApp: () => app,
-      wx: { pageScrollTo() {}, showModal(options) { if (options.title === '结束训练') options.success({ confirm: true }) } },
-      require: id => id.includes('interaction') ? interaction : id.includes('trainingApi') ? api : id.includes('planSchedule') ? require('../../miniprogram/utils/planSchedule') : {}
+      wx: { pageScrollTo() {}, getStorageSync() { return null } },
+      require: id => id.includes('dialog') ? dialog : id.includes('interaction') ? interaction : id.includes('trainingApi') ? api : id.includes('planSchedule') ? require('../../miniprogram/utils/planSchedule') : id.includes('time') ? require('../../miniprogram/utils/time') : {}
     })
     page.setData = function (values) { Object.assign(this.data, values) }
     page.applySession(started.body.data, true)
+    page.onStartSelectedExercise()
     const [first, second] = page.data.session.exercises[0].sets
     const event = (sid, field, value) => ({ currentTarget: { dataset: { sid, field } }, detail: { value } })
     page.onSetField(event(first.id, 'actualWeight', '52.35'))

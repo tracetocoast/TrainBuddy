@@ -1,6 +1,7 @@
 const { requireLogin } = require('../../utils/guard')
 const bodyApi = require('../../services/bodyMeasurementApi')
 const time = require('../../utils/time')
+const dialog = require('../../utils/dialog')
 
 Page({
   data: { metric: bodyApi.METRICS[0], metricNames: bodyApi.METRICS.map(item => item.label), metricIndex: 0, date: '', time: '', today: '', value: '', previous: '', displayUnit: 'kg', loading: true, saving: false, error: '' },
@@ -39,7 +40,7 @@ Page({
   onMetric(e) {
     const apply = () => { const index = Number(e.detail.value); this.setData({ metric: bodyApi.METRICS[index], metricIndex: index }); this.fill() }
     if (!this.dirty) return apply()
-    wx.showModal({ title: '切换测量项目？', content: '当前输入尚未保存，切换后需要重新填写。', success: result => { if (result.confirm) apply() } })
+    dialog.confirm({ title: '切换测量项目？', content: '当前输入尚未保存，切换后需要重新填写。' }).then(result => { if (result.confirm) apply() })
   },
   onDate(e) { this.setData({ date: e.detail.value }); this.newIntent() },
   onTime(e) { this.setData({ time: e.detail.value }); this.newIntent() },

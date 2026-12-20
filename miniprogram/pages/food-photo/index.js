@@ -2,6 +2,7 @@ const { requireLogin } = require('../../utils/guard')
 const aiApi = require('../../services/aiApi')
 const time = require('../../utils/time')
 const interaction = require('../../utils/interaction')
+const dialog = require('../../utils/dialog')
 
 const MEAL_TYPES = [
   { key: 'breakfast', label: '早餐' },
@@ -368,11 +369,10 @@ Page({
     if (this.data.busy || !this.data.photo) return
     const mode = this.data.mode
     if (mode === 'real' && !this.data.realProviderReady) {
-      wx.showModal({
+      dialog.alert({
         title: '能力未接入',
         content:
-          '真实营养识别尚未配置供应商。不会返回成功或伪造数值。可切换「演示」查看流程。',
-        showCancel: false
+          '真实营养识别尚未配置供应商。不会返回成功或伪造数值。可切换「演示」查看流程。'
       })
     }
 

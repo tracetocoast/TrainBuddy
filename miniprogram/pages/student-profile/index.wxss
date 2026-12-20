@@ -256,6 +256,57 @@
   max-width: none;
 }
 
+.history-more {
+  width: 100% !important;
+  max-width: none;
+  margin-top: 4rpx;
+}
+
+.history-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 1200;
+}
+
+.history-backdrop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.history-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  padding: 28rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));
+  border-radius: 28rpx 28rpx 0 0;
+  background: var(--surface);
+}
+
+.history-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-bottom: 12rpx;
+}
+
+.history-sheet-head .link {
+  max-width: none;
+}
+
+.history-sheet-scroll {
+  height: 62vh;
+}
+
 @media (max-width: 360px) {
   .metric-grid {
     grid-template-columns: 1fr;

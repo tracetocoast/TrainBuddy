@@ -1,6 +1,7 @@
 const { requireLogin } = require('../../utils/guard')
 const api = require('../../services/friendApi')
 const time = require('../../utils/time')
+const dialog = require('../../utils/dialog')
 
 function displayComments(rows) {
   return (rows || []).map(row => Object.assign({}, row, { time: time.shanghaiDateKey(row.createdAt) + ' ' + time.formatHm(row.createdAt) }))
@@ -88,12 +89,12 @@ Page({
   onRemove() {
     if (this.data.busy || !this.data.selected) return
     const id = this.data.selectedId
-    wx.showModal({ title: '解除朋友关系', content: '解除后，双方将无法继续查看训练和点评。', confirmText: '确认解除', success: async result => {
+    dialog.confirm({ title: '解除朋友关系', content: '解除后，双方将无法继续查看训练和点评。', confirmText: '确认解除', danger: true }).then(async result => {
       if (!result.confirm) return
       this.setData({ busy: true })
       try { await api.remove(id); this.setData({ selectedId: '', drafts: {} }); await this.reload() }
       catch (err) { getApp().toast(err.message || '解除失败') }
       finally { this.setData({ busy: false }) }
-    } })
+    })
   }
 })

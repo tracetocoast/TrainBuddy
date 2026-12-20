@@ -29,4 +29,5 @@
     <view class="training-card" wx:for="{{received}}" wx:key="id"><view class="training-date">{{item.date}} · 我的训练</view><view class="card-title">{{item.title}}</view><view class="comment" wx:for="{{item.comments}}" wx:for-item="comment" wx:key="id"><view class="comment-author">{{comment.name}}<text>{{comment.time}}</text></view><view>{{comment.text}}</view></view></view>
     <button class="remove-friend" disabled="{{busy}}" bindtap="onRemove">解除与 {{selected.name}} 的朋友关系</button>
   </block>
+  <ui-dialog id="ui-dialog" />
 </view>

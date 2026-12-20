@@ -13,8 +13,8 @@ function setup(query = { key: 'waist', date: '2026-10-01' }) {
   })
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../miniprogram/pages/body-record/index.js'), 'utf8'), {
     Page: value => { page = value }, getApp: () => ({ globalData: { session: { user: { userId: 'student' } } }, toast() {} }),
-    wx: { navigateBack: () => { back++ }, showModal: opts => opts.success({ confirm }) },
-    require: id => id.includes('guard') ? { requireLogin: () => true } : id.includes('time') ? { todayKey: () => '2026-10-21', formatHm: () => '09:30' } : api
+    wx: { navigateBack: () => { back++ } },
+    require: id => id.includes('guard') ? { requireLogin: () => true } : id.includes('time') ? { todayKey: () => '2026-10-21', formatHm: () => '09:30' } : id.includes('dialog') ? { confirm: () => Promise.resolve({ confirm }) } : api
   })
   page.setData = values => Object.assign(page.data, values)
   page.onLoad(query)

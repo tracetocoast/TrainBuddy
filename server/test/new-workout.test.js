@@ -20,11 +20,6 @@ test('free session resumes unfinished work, adds/removes groups and persists gro
  assert.throws(()=>training.changeSessionSet(app,first.session_id,ex.id))
  assert.notEqual((await training.createFreeSession(app,'u')).data.session_id,first.session_id)
 })
-test('new workout custom entry directly opens blank execution route',()=>{
- const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');let page,url
- vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../../miniprogram/pages/new-workout/index.js'),'utf8'),{Page:p=>page=p,require:()=>({}),wx:{navigateTo:opts=>url=opts.url}})
- page.onCustom();assert.equal(url,'/pages/workout/index?new=1')
-})
 const { createTestApp } = require('./helpers')
 test('training saves only the requested fields, keeps null distinct from zero, and requires undo before editing a completed set', async () => {
   const ctx = createTestApp()

@@ -8,6 +8,16 @@ const trainingApi = require('../../services/trainingApi')
 const time = require('../../utils/time')
 const { trainingOverview, upcoming } = require('../../utils/homePresenter')
 const { pickDailyQuote } = require('../../utils/quotes')
+const { reducedMotion } = require('../../utils/interaction')
+const dialog = require('../../utils/dialog')
+
+const COMPANIONS = [
+  { type: 'shrimp', name: '增肌虾', goal: '力量与增肌', emoji: '🦐' },
+  { type: 'bear', name: '减脂熊', goal: '减脂与习惯', emoji: '🐻' },
+  { type: 'donkey', name: '站直驴', goal: '体态与动作', emoji: '🫏' },
+  { type: 'snail', name: '耐力蜗', goal: '耐力与坚持', emoji: '🐌' },
+  { type: 'general', name: '健身搭子', goal: '综合训练', emoji: '🏋️' }
+]
 
 Page({
   onToggleHomeTools() { this.setData({ showHomeTools: !this.data.showHomeTools }) },
@@ -29,10 +39,13 @@ Page({
     exerciseCount: 0, totalSets: 0, doneSets: 0, progressPercent: 0,
     activeSession: null, todayPlan: null, todayPlanDone: false, planCount: 0, recentSessions: [],
     todayCourses: [], todayCourseCount: 0, todayDoneCourseCount: 0, trainingDays: 0, volumeText: '—', todayLabel: '',
-    greetName: '你好', planRate: null, recentSummary: null, dailyQuote: null
+    greetName: '你好', planRate: null, recentSummary: null, dailyQuote: null,
+    companion: COMPANIONS[4], companionStatus: '今天也来一起动一动吧，训练记录会帮我们看见每一步进步。',
+    reduced: false
   },
 
   onShow() {
+    this.setData({ reduced: reducedMotion() })
     if (!requireLogin(this)) return
     this.refreshPage()
   },
@@ -43,6 +56,7 @@ Page({
     const generation = this._generation = (this._generation || 0) + 1
     syncRoleBar(this)
     const user = app.globalData.session.user
+    const companion = readCompanion(user.userId)
     const owner = user.userId + ':' + app.globalData.role
     const current = () => generation === this._generation && app.globalData.session && owner === app.globalData.session.user.userId + ':' + app.globalData.role
     const today = time.todayKey(), label = time.formatDateLabel(today)
@@ -50,9 +64,10 @@ Page({
       canSwitchCoach: canActivateRole(app, 'coach'),
       avatarChar: (user.displayName || '我').slice(0, 1),
       greetName: user.displayName || '你好',
+      companion,
       loading: true, syncError: '', trainingError: '', bookingError: '',
       todayLabel: label.month + '月' + Number(label.day) + '日 · ' + label.weekday,
-      hasStats: false, sessions: [], todayCourses: [], todayCourseCount: 0, todayDoneCourseCount: 0, pendingCoachCount: 0,
+      hasStats: false, weekBar: 0, dayBar: 0, sessions: [], todayCourses: [], todayCourseCount: 0, todayDoneCourseCount: 0, pendingCoachCount: 0,
       boundCount: 0, nextBooking: null, recentSessions: [], recentSummary: null, activeSession: null,
       todayPlan: null, todayPlanDone: false, trainingTitle: '正在读取训练计划', trainingSubtitle: '', trainingAction: '查看训练',
       exerciseCount: 0, totalSets: 0, doneSets: 0, progressPercent: 0, planCount: 0, planRateText: '—', planRate: null,
@@ -82,6 +97,8 @@ Page({
           this.setData({
             streak: s.diaryStreak || 0,
             weekCount: s.sessionCount,
+            weekBar: Math.min(100, Math.round(((s.sessionCount || 0) / 7) * 100)),
+            dayBar: Math.min(100, Math.round(((s.trainingDays || 0) / 7) * 100)),
             hasStats: true, trainingDays: s.trainingDays || 0,
             volumeText: s.empty && s.empty.volume ? '—' : String(s.volumeKg),
             planRate: s.planCompletionRate != null ? s.planCompletionRate : null,
@@ -147,11 +164,37 @@ Page({
       ]
     }
     return Promise.all(tasks.map(task => Promise.resolve(task).catch(err => { if (current()) this.setData({ syncError: err.message || '部分内容加载失败，请重试' }) })))
-      .then(() => { if (current()) this.setData({ loading: false }) })
+      .then(() => {
+        if (!current()) return
+        this.updateCompanionStatus()
+        this.setData({ loading: false })
+      })
+  },
+
+  updateCompanionStatus() {
+    let status = '今天也来一起动一动吧，训练记录会帮我们看见每一步进步。'
+    if (this.data.activeSession) status = '训练正在进行中，准备好后继续完成今天的计划。'
+    else if (this.data.todayPlanDone) status = '今天的计划已经完成，记得给自己一点肯定。'
+    else if (this.data.todayPlan) status = '今天有训练安排，打开计划看看从哪组开始。'
+    else if (this.data.weekCount > 0) status = '本周已完成 ' + this.data.weekCount + ' 次训练，保持自己的节奏。'
+    this.setData({ companionStatus: status })
   },
 
   goProfile,
   goPlans() { wx.navigateTo({ url: '/pages/plans/index' }) },
+  goCompanionChat() { wx.navigateTo({ url: '/pages/ai/index' }) },
+  goPoints() { wx.navigateTo({ url: '/pages/points/index' }) },
+  chooseCompanion() {
+    const labels = COMPANIONS.map(item => item.name)
+    dialog.actionSheet({ itemList: labels }).then((result) => {
+      const next = COMPANIONS[result.tapIndex]
+      const session = getApp().globalData.session
+      if (!next || !session || !session.user) return
+      try { wx.setStorageSync(companionStorageKey(session.user.userId), next.type) } catch (err) {}
+      this.setData({ companion: next })
+      getApp().toast('已切换为' + next.name)
+    })
+  },
   goCoach() { wx.redirectTo({ url: '/pages/coach/index' }) },
   goStudents() { wx.redirectTo({ url: '/pages/students/index' }) },
   goCourse(e) { const id = e.currentTarget.dataset.id; if (id) wx.navigateTo({ url: '/pages/booking-detail/index?id=' + id }) },
@@ -259,4 +302,12 @@ function presentBooking(row) {
     dateDisplay: label ? label.month + '/' + Number(label.day) : dateKey,
     weekdayDisplay: label ? label.weekday : ''
   })
+}
+
+function companionStorageKey(userId) { return 'trainbuddy-home-companion:' + String(userId || '') }
+
+function readCompanion(userId) {
+  let saved = ''
+  try { saved = wx.getStorageSync(companionStorageKey(userId)) } catch (err) {}
+  return COMPANIONS.find(item => item.type === saved) || COMPANIONS[4]
 }

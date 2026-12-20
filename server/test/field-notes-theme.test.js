@@ -20,7 +20,7 @@ test('Field Notes overrides a dark preference only on migrated pages and restore
   const other = { data: {}, setData: page.setData }
   theme.applyToPage(other)
   assert.equal(other.data.skinClass, 'skin-dark')
-  assert.equal(native.at(-1).backgroundColor, '#0f1512')
+  assert.equal(native.at(-1).backgroundColor, '#090909')
   assert.equal(writes.length, 0)
 })
 

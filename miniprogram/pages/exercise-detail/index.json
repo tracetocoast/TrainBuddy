@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "动作详情",
-  "usingComponents": {}
+  "usingComponents": {
+    "ui-dialog": "/components/ui-dialog/index"
+  }
 }

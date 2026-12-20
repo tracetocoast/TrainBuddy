@@ -11,10 +11,6 @@ const EXERCISE_LIBRARY = [
   { id: 'core', name: '核心训练', icon: '🧘', defaultSets: 3, defaultReps: 12, defaultWeight: null }
 ]
 
-function ensureStore() {
-  return { plans: [], sessions: [] }
-}
-
 function createManualPlan(app, payload) {
   const body = {}
   if (payload && payload.studentId) body.student_id = payload.studentId
@@ -250,7 +246,6 @@ module.exports = {
     startNew ? { source_type: 'manual', start_new: true } : { source_type: 'manual' }, { idempotencyKey: key }),
   changeSessionSet: (app,id,exId,setId,key,setType) => setId ? http.del('/sessions/'+id+'/exercises/'+exId+'/sets/'+setId,{idempotencyKey:key}) : http.post('/sessions/'+id+'/exercises/'+exId+'/sets', setType ? {setType} : {}, {idempotencyKey:key}),
   EXERCISE_LIBRARY,
-  ensureStore,
   createManualPlan,
   deletePlan,
   listPlansForStudent,

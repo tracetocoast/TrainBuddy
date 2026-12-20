@@ -4,6 +4,7 @@ const trainingApi = require('../../services/trainingApi')
 const interaction = require('../../utils/interaction')
 const time = require('../../utils/time')
 const planSchedule = require('../../utils/planSchedule')
+const dialog = require('../../utils/dialog')
 
 const REST_SECONDS = 90
 
@@ -24,7 +25,7 @@ function loadBasisLabel(basis) {
   if (basis === 'total') return '总重量'
   if (basis === 'per_side') return '单侧重量'
   if (basis === 'bodyweight') return '自重'
-  return '计重口径未标注'
+  return '计划动作'
 }
 
 function restClock(seconds) {
@@ -54,17 +55,17 @@ function baselineOf(ex) {
 
 Page({
   data: {
-    visualTheme: 'fieldNotes',
     role: 'student', setEditor:null, showHistory:false, exerciseHistory:[],
     plans: [],
+    planLibrary: [],
     hasPublishedPlans: false,
+    hubTab: 'train',
+    creatingPlan: false,
     session: null,
     resumableSession: null,
     resumableSessions: [],
     showDrafts: false,
     setSaveErrors: {},
-    syncingSet: '',
-    addQueue: [],
     phase: 'picker',
     finishing: false,
     savingSet: false,
@@ -72,6 +73,10 @@ Page({
     activeGroup: null,
     focusView: null,
     nextHint: null,
+    wheelItems: [],
+    selectedIndex: 0,
+    selectedCard: null,
+    planDots: [],
     pending: {},
     lockedExerciseId: '',
     saveError: '',
@@ -80,26 +85,19 @@ Page({
     reduced: false,
     justCompleted: false,
     restVisible: false,
-    restPaused: false,
-    exerciseDone: {},
     restPreference: REST_SECONDS,
     restSeconds: REST_SECONDS,
     restText: restClock(REST_SECONDS),
     imageFailed: {}
   },
 
-  onLoad(query) {
-    if (query?.history === '1') this._browsePlans = true
-    this._newFree = query?.new === '1'
-    this._initialPlan = query?.plan
-  },
+  onLoad(query) { if(query && query.history==='1')this._browsePlans=true; this._newFree=!!(query && query.new==='1') },
   onShow() {
     if (!requireLogin(this)) return
     syncRoleBar(this)
     if (this._sessionOwner && this._sessionOwner !== this.studentId() + ':' + getApp().globalData.role) {
       this.closeRest(true)
-      this.setData({ session: null, resumableSession: null, resumableSessions: [], showDrafts: false,
-        pending: {}, setSaveErrors: {}, syncingSet: '', addQueue: [], savingSet: false, finishing: false, setEditor: null })
+      this.setData({ session: null, resumableSession: null, resumableSessions: [], showDrafts: false, pending: {}, setSaveErrors: {}, setEditor: null })
     }
     let restPreference = REST_SECONDS
     try {
@@ -109,12 +107,7 @@ Page({
     this.setData({ reduced: interaction.reducedMotion(), restPreference })
     if (this._newFree) return this.startFreeSession()
     this.resumeRestUpdates()
-    return this.reload().then(() => {
-      if (!this._initialPlan || this._unloaded || this.data.loadError) return
-      const id = this._initialPlan
-      this._initialPlan = null
-      return this.onStart({ currentTarget: { dataset: { id } } })
-    })
+    this.reload()
   },
   async startFreeSession() {
     if (this._creatingFree || !this.studentId()) return
@@ -162,10 +155,9 @@ Page({
     drafts[this.draftKey(this.data.session)] = {
       userId: this.studentId(),
       payload: this.data.pending,
-      addQueue: this.data.addQueue,
-      draftRevision: this._draftRevision ?? this.data.session.revision,
       lockedExerciseId: this.data.lockedExerciseId || '',
       phase: this.data.phase,
+      selectedIndex: this.data.selectedIndex,
       lastSetType: this._lastSetType || null,
       updatedAt: Date.now()
     }
@@ -177,24 +169,186 @@ Page({
     this._sessionOwner = this.studentId() + ':' + getApp().globalData.role
     const cached = (getApp().globalData.drafts || {})[this.draftKey(session)]
     const pending = restore ? ((cached && cached.payload) || {}) : this.data.pending
-    session = JSON.parse(JSON.stringify(session))
     session.exercises.forEach((ex) => ex.sets.forEach((set) => {
-      if (pending[set.id] && set.state !== 'done') Object.assign(set, pending[set.id])
+      if (pending[set.id]) Object.assign(set, pending[set.id])
     }))
 
-    const previous = restore ? cached?.lockedExerciseId : this.data.lockedExerciseId
-    const expanded = session.exercises.find(ex => ex.id === previous) ||
-      session.exercises.find(ex => !exerciseProgress(ex).complete) || session.exercises[0]
-    const lockedExerciseId = expanded?.id || ''
     if (restore) {
       this._lastSetType = cached?.lastSetType || ''
-      this._draftRevision = Object.keys(pending).length ? cached?.draftRevision : undefined
-      this.setData({ addQueue: cached?.addQueue || [] })
       if (this.data.session?.session_id !== session.session_id) this.setData({ setSaveErrors: {}, setEditor: null, showHistory: false, exerciseHistory: [] })
     }
-    this.setData({ session, pending, lockedExerciseId, phase: expanded ? 'locked' : 'picker',
-      exerciseDone: Object.fromEntries(session.exercises.map(ex => [ex.id, ex.sets.filter(set => set.state === 'done').length])) })
-    this.selectActive('', lockedExerciseId)
+
+    let lockedExerciseId = restore ? ((cached && cached.lockedExerciseId) || '') : this.data.lockedExerciseId
+    let phase = restore ? ((cached && cached.phase) || '') : this.data.phase
+    let selectedIndex = restore && cached && Number.isInteger(cached.selectedIndex) ? cached.selectedIndex : this.data.selectedIndex
+
+    if (lockedExerciseId) {
+      const locked = session.exercises.find((ex) => ex.id === lockedExerciseId)
+      if (!locked || (exerciseProgress(locked).complete && phase !== 'locked')) {
+        lockedExerciseId = ''
+        phase = 'picker'
+      } else {
+        phase = 'locked'
+      }
+    }
+
+    if (!lockedExerciseId) {
+      const partial = session.exercises.find((ex) => {
+        const progress = exerciseProgress(ex)
+        return progress.done > 0 && !progress.complete
+      })
+      if (partial) {
+        lockedExerciseId = partial.id
+        phase = 'locked'
+      } else {
+        phase = 'picker'
+      }
+    }
+
+    if (!Number.isInteger(selectedIndex) || selectedIndex < 0 || selectedIndex >= session.exercises.length) {
+      selectedIndex = Math.max(0, session.exercises.findIndex((ex) => !exerciseProgress(ex).complete))
+      if (selectedIndex < 0) selectedIndex = 0
+    }
+
+    this.setData({ session, pending, lockedExerciseId, phase: phase === 'exerciseDone' ? 'picker' : phase, selectedIndex })
+    this.refreshWheel(selectedIndex)
+
+    if (phase === 'locked' && lockedExerciseId) {
+      const locked = session.exercises.find((ex) => ex.id === lockedExerciseId)
+      const pendingSet = firstPendingSet(locked) || (locked.sets && locked.sets[locked.sets.length - 1])
+      this.selectActive(pendingSet ? pendingSet.id : '', lockedExerciseId)
+    } else {
+      this.selectActive('', '')
+    }
+  },
+
+  refreshWheel(selectedIndex) {
+    const current = this.data.session
+    if (!current) {
+      this.setData({ wheelItems: [], selectedCard: null, planDots: [] })
+      return
+    }
+    const exercises = current.exercises || []
+    const n = exercises.length
+    const selected = Math.max(0, Math.min(selectedIndex, Math.max(0, n - 1)))
+    const wheelItems = exercises.map((ex, i) => {
+      let d = i - selected
+      if (n > 0) {
+        if (d > n / 2) d -= n
+        if (d < -n / 2) d += n
+      }
+      const progress = exerciseProgress(ex)
+      const baseline = baselineOf(ex)
+      const abs = Math.abs(d)
+      return {
+        id: ex.id,
+        name: ex.name,
+        icon: ex.icon || '🏋️',
+        exerciseId: ex.exerciseId || '',
+        imageUrl: ex.imageUrl || '',
+        imageFailed: !!(this.data.imageFailed && this.data.imageFailed[ex.id]),
+        meta: loadBasisLabel(ex.loadBasis) + ' · ' + progress.total + '组',
+        complete: progress.complete,
+        baselineLabel: baseline.label,
+        selected: d === 0,
+        style:
+          'transform:translate3d(' + d * 94 + 'px,' + (abs * 16 + (d === 0 ? 0 : 10)) +
+          'px,0) scale(' + (d === 0 ? 1.22 : abs === 1 ? 0.88 : 0.64) + ') rotate(' +
+          d * 8 + 'deg);opacity:' + (d === 0 ? 1 : abs === 1 ? 0.78 : 0.38) + ';z-index:' + (20 - abs) + ';'
+      }
+    })
+    this.setData({
+      selectedIndex: selected,
+      wheelItems,
+      selectedCard: wheelItems[selected] || null,
+      planDots: exercises.map((_, i) => ({ active: i === selected }))
+    })
+  },
+
+  onWheelTouchStart(e) {
+    if (this.data.phase !== 'picker' || this.data.reduced) return
+    const t = e.changedTouches[0] || e.touches[0]
+    this._wheelStartX = t ? t.clientX : null
+  },
+  onWheelTouchEnd(e) {
+    if (this.data.phase !== 'picker' || this._wheelStartX == null) return
+    const t = e.changedTouches[0] || e.touches[0]
+    const dx = t ? t.clientX - this._wheelStartX : 0
+    this._wheelStartX = null
+    if (Math.abs(dx) < 28) return
+    this.cycleWheel(dx < 0 ? 1 : -1)
+  },
+  cycleWheel(dir) {
+    const n = (this.data.session && this.data.session.exercises.length) || 0
+    if (!n) return
+    this.refreshWheel((this.data.selectedIndex + dir + n) % n)
+    interaction.feedback()
+  },
+  onPickWheelCard(e) {
+    if (this.data.phase !== 'picker') return
+    const index = Number(e.currentTarget.dataset.index)
+    if (!Number.isInteger(index)) return
+    this.refreshWheel(index)
+    interaction.feedback()
+  },
+  onWheelImageError(e) {
+    const id = e.currentTarget.dataset.id
+    if (!id) return
+    this.setData({ imageFailed: Object.assign({}, this.data.imageFailed, { [id]: true }) })
+    this.refreshWheel(this.data.selectedIndex)
+  },
+  onStartSelectedExercise() {
+    if (!this.data.session || this.data.phase !== 'picker') return
+    const card = this.data.selectedCard
+    if (!card) return
+    if (card.complete) {
+      getApp().toast('该动作已完成，可选择其他动作')
+      return
+    }
+    const exercise = this.data.session.exercises.find((ex) => ex.id === card.id)
+    const pendingSet = firstPendingSet(exercise)
+    if (!pendingSet) {
+      getApp().toast('该动作没有待完成组')
+      return
+    }
+    this.setData({ phase: 'locked', lockedExerciseId: card.id, justCompleted: false })
+    this.selectActive(pendingSet.id, card.id)
+    this.cacheDraft()
+  },
+  onBackToPicker() {
+    if (this._writeBusy || this.data.finishing) return
+    this.closeRest(true)
+    this.setData({
+      phase: 'picker',
+      lockedExerciseId: '',
+      justCompleted: false,
+      focusView: null,
+      activeSid: '',
+      activeGroup: null,
+      nextHint: null,
+      setEditor: null,
+      showHistory: false
+    })
+    const incomplete = (this.data.session.exercises || []).findIndex((ex) => !exerciseProgress(ex).complete)
+    this.refreshWheel(incomplete >= 0 ? incomplete : this.data.selectedIndex)
+    this.cacheDraft()
+  },
+  onChooseNextExercise() {
+    if (this._writeBusy || this.data.finishing) return
+    this.closeRest(true)
+    this.setData({ phase: 'picker', lockedExerciseId: '', focusView: null, activeSid: '', activeGroup: null, nextHint: null, setEditor: null, showHistory: false })
+    const exercises = this.data.session.exercises || []
+    let next = this.data.selectedIndex
+    for (let i = 0; i < exercises.length; i++) {
+      const idx = (this.data.selectedIndex + 1 + i) % exercises.length
+      if (!exerciseProgress(exercises[idx]).complete) {
+        next = idx
+        break
+      }
+    }
+    this.refreshWheel(next)
+    this.cacheDraft()
+    getApp().toast('可以选择下一个动作了')
   },
 
   buildFocusView(session, activeSid, lockedExerciseId) {
@@ -271,11 +425,6 @@ Page({
     })
   },
 
-  onMotion(e) {
-    interaction.setReducedMotion(e.detail.value)
-    this.setData({ reduced: !!e.detail.value })
-  },
-
   onToggleExercise(e) {
     if ((this._writeBusy && !this._autoSaving) || this.data.finishing) return
     const id = e.currentTarget.dataset.id
@@ -287,28 +436,34 @@ Page({
   },
 
   onSessionBack() {
+    if (this.data.phase === 'locked') {
+      this.onBackToPicker()
+      return
+    }
     if (this._writeBusy || this.data.finishing) return
-    wx.showModal({
+    dialog.confirm({
       title: '返回训练首页？',
       content: '本次训练会保留，之后可在未完成训练中继续。',
-      confirmText: '返回',
-      success: (res) => {
-        if (!res.confirm || this._writeBusy || this.data.finishing) return
-        this._browsePlans = true
-        this.closeRest(true)
-        this.cacheDraft()
-        this.setData({
-          session: null,
-          phase: 'picker',
-          focusView: null,
-          nextHint: null,
-          activeSid: '',
-          activeGroup: null,
-          lockedExerciseId: '',
-          justCompleted: false
-        })
-        this.reload()
-      }
+      confirmText: '返回'
+    }).then((res) => {
+      if (!res.confirm || this._writeBusy || this.data.finishing) return
+      this._browsePlans = true
+      this.closeRest(true)
+      this.cacheDraft()
+      this.setData({
+        session: null,
+        phase: 'picker',
+        focusView: null,
+        nextHint: null,
+        wheelItems: [],
+        selectedCard: null,
+        planDots: [],
+        activeSid: '',
+        activeGroup: null,
+        lockedExerciseId: '',
+        justCompleted: false
+      })
+      this.reload()
     })
   },
 
@@ -367,21 +522,21 @@ Page({
       this.setData({ restPreference: seconds })
       if (!seconds) this.closeRest()
     }
-    wx.showActionSheet({ itemList: ['关闭计时', '60 秒', '90 秒', '120 秒', '自定义'], success: result => {
+    dialog.actionSheet({ itemList: ['关闭计时', '60 秒', '90 秒', '120 秒', '自定义'] }).then(result => {
+      if (result.tapIndex < 0) return
       if (result.tapIndex < options.length) { save(options[result.tapIndex]); return }
-      wx.showModal({ title: '自定义休息', editable: true, placeholderText: '输入 1–900 秒', success: input => {
+      dialog.prompt({ title: '自定义休息', placeholder: '输入 1–900 秒' }).then(input => {
         if (!input.confirm) return
         const seconds = Number(input.content)
         if (Number.isInteger(seconds) && seconds >= 1 && seconds <= 900) save(seconds)
         else getApp().toast('请输入 1–900 的整数')
-      } })
-    } })
+      })
+    })
   },
 
   openRest() {
     const seconds = this.data.restPreference ?? REST_SECONDS
     if (!seconds) return
-    this.setData({ restPaused: false })
     this._restEndsAt = Date.now() + seconds * 1000
     this.resumeRestUpdates()
   },
@@ -407,21 +562,7 @@ Page({
     this.pauseRestUpdates()
     this._restEndsAt = null
     if (!this.data.restVisible && silent === true) return
-    this.setData({ restVisible: false, restPaused: false, justCompleted: false, restSeconds: REST_SECONDS, restText: restClock(REST_SECONDS) })
-  },
-
-  onToggleRest() {
-    if (!this.data.restSeconds) return
-    if (this.data.restPaused) {
-      this._restEndsAt = Date.now() + this.data.restSeconds * 1000
-      this.setData({ restPaused: false })
-      this.resumeRestUpdates()
-      return
-    }
-    const seconds = Math.max(0, Math.ceil((this._restEndsAt - Date.now()) / 1000))
-    this.pauseRestUpdates()
-    this._restEndsAt = null
-    this.setData({ restPaused: seconds > 0, restSeconds: seconds, restText: restClock(seconds) })
+    this.setData({ restVisible: false, justCompleted: false, restSeconds: REST_SECONDS, restText: restClock(REST_SECONDS) })
   },
 
   reload() {
@@ -467,6 +608,10 @@ Page({
         const plans = published.filter(
           (p) => planSchedule.isOpenOnDate(p.published, today) && !doneIds[p.plan_id]
         ).map((p) => Object.assign({}, p, { scheduleText: planSchedule.scheduleLabel(p.published) }))
+        const planLibrary = published.map((p) => Object.assign({}, p, {
+          scheduleText: planSchedule.scheduleLabel(p.published),
+          openToday: planSchedule.isOpenOnDate(p.published, today) && !doneIds[p.plan_id]
+        }))
         this.setData({
           session: null,
           phase: 'picker',
@@ -476,6 +621,7 @@ Page({
           activeGroup: null,
           lockedExerciseId: '',
           plans,
+          planLibrary,
           hasPublishedPlans: published.length > 0
         })
       })
@@ -488,7 +634,8 @@ Page({
 
   onNewTraining() {
     if (this.data.loading || this.data.loadError) return
-    wx.navigateTo({ url: '/pages/new-workout/index' })
+    this._newFree = true
+    return this.startFreeSession()
   },
   onResumeTraining(e) {
     if (this.data.loading || this.data.loadError) return
@@ -523,11 +670,7 @@ Page({
     this._writeBusy = true
     this.setData({ savingSet: true, saveError: '' })
     try {
-      const set = this.data.session.exercises.flatMap(ex => ex.sets).find(row => row.id === sid)
-      if (!set || set.state === 'done') return
-      const res = await trainingApi.updateActualSet(getApp(), this.data.session.session_id, sid, {
-        setType: kind, base_revision: this.data.session.revision
-      })
+      const res = await trainingApi.updateActualSet(getApp(), this.data.session.session_id, sid, { setType: kind })
       if (this._unloaded || scope !== this.workoutScope()) return
       this._lastSetType = kind
       this.applySession(res.data, false)
@@ -543,7 +686,6 @@ Page({
   async onAddActions() {
     if (this._autoSaving) await this._autoSaving
     if (this._writeBusy || this.data.finishing || !this.data.session || this._unloaded) return
-    if (this.data.addQueue.length) return this.addLibraryExercises()
     const scope = this.workoutScope()
     wx.navigateTo({ url: '/pages/exercises/index?pick=1&target=workout', events: {
       selectExercises: items => {
@@ -556,26 +698,19 @@ Page({
     const scope = this.workoutScope()
     const sessionId = this.data.session.session_id
     this._writeBusy = true
-    if (items?.length && !this.data.addQueue.length) {
-      const batch = Date.now() + ':' + Math.random().toString(36).slice(2)
-      this.setData({ addQueue: items.map((item, index) => ({ item, key: 'add:' + batch + ':' + index })) })
-      this.cacheDraft()
-    }
+    let added = 0
     try {
-      this.setData({ saveError: '' })
-      while (this.data.addQueue.length) {
-        const { item, key } = this.data.addQueue[0]
+      for (const item of items) {
         const res = await trainingApi.addExercise(getApp(), sessionId, {
           exerciseId: item.id, name: item.name, weight: item.defaultWeight ?? null, useHistory: true
-        }, key)
+        })
         if (this._unloaded || scope !== this.workoutScope()) return
         this.applySession(res.data, false)
-        this.setData({ addQueue: this.data.addQueue.slice(1) })
-        this.cacheDraft()
+        added++
       }
     } catch (err) {
       if (!this._unloaded && scope === this.workoutScope()) {
-        this.setData({ saveError: '还有 ' + this.data.addQueue.length + ' 个动作未确认添加。' + (err.message || '请重试。') })
+        this.setData({ saveError: '已确认添加 ' + added + ' / ' + items.length + ' 个动作。' + (err.message || '请先核对已添加动作，再继续添加。') })
       }
     } finally {
       this._writeBusy = false
@@ -585,8 +720,8 @@ Page({
     const setId = e.currentTarget.dataset.sid
     const exerciseId = this.data.lockedExerciseId
     if (!setId) return this.changeGroup(exerciseId)
-    wx.showModal({ title: '删除这组训练？', content: '本次训练中的这组记录会被移除。',
-      success: result => { if (result.confirm) this.changeGroup(exerciseId, setId) } })
+    dialog.confirm({ title: '删除这组训练？', content: '本次训练中的这组记录会被移除。' })
+      .then(result => { if (result.confirm) this.changeGroup(exerciseId, setId) })
   },
   async changeGroup(exerciseId, setId) {
     const scope = this.workoutScope()
@@ -610,7 +745,7 @@ Page({
   onRemoveAction() {
     if(this._writeBusy || this.data.finishing)return
     const id=this.data.lockedExerciseId
-    wx.showModal({title:'移除这个动作？',content:'本次训练中该动作的训练组也会删除。',success:async result=>{
+    dialog.confirm({title:'移除这个动作？',content:'本次训练中该动作的训练组也会删除。'}).then(async result=>{
       if(!result.confirm || this._writeBusy)return
       this._writeBusy=true
       try{
@@ -622,7 +757,7 @@ Page({
         this.applySession(res.data,false)
       }catch(err){this.setData({saveError:err.message||'删除失败'})}
       finally{this._writeBusy=false}
-    }})
+    })
   },
   onExerciseHistory() {
     if (this.data.showHistory) { this.setData({ showHistory: false }); return }
@@ -642,7 +777,32 @@ Page({
   },
   goPlans() { wx.navigateTo({ url: '/pages/plans/index' }) },
   goExercises() { wx.navigateTo({ url: '/pages/exercises/index' }) },
-  goDiary() { wx.navigateTo({ url: '/pages/diary/index' }) },
+
+  onHubTab(e) {
+    const tab = e.currentTarget.dataset.tab === 'diary' ? 'diary' : 'train'
+    if (tab === this.data.hubTab) return
+    this.setData({ hubTab: tab })
+  },
+
+  onOpenPlan(e) {
+    const id = e.currentTarget.dataset.id
+    if (!id) return
+    wx.navigateTo({ url: '/pages/plan-edit/index?id=' + id })
+  },
+
+  onCreatePlan() {
+    if (this._creatingPlan) return
+    this._creatingPlan = true
+    this.setData({ creatingPlan: true })
+    const app = getApp()
+    trainingApi.createManualPlan(app, { title: '我的训练计划' })
+      .then((res) => wx.navigateTo({ url: '/pages/plan-edit/index?id=' + res.data.plan_id }))
+      .catch((err) => app.toast((err && err.message) || '创建失败'))
+      .then(() => {
+        this._creatingPlan = false
+        this.setData({ creatingPlan: false })
+      })
+  },
   goEditPlan() {
     const planId = this.data.session && this.data.session.plan_id
     if (!planId) {
@@ -674,6 +834,7 @@ Page({
 
   onStart(e) {
     if (this._starting || this.data.loading || this.data.loadError) return
+    if (this.data.resumableSession) { getApp().toast('请先继续或结束上次训练'); return }
     const planId = e.currentTarget.dataset.id
     this._browsePlans = false
     this._starting = true
@@ -708,7 +869,6 @@ Page({
     const session = JSON.parse(JSON.stringify(this.data.session))
     const hit = session.exercises.reduce((all, ex) => all.concat(ex.sets), []).find((set) => set.id === setId)
     if (!hit || hit.state === 'done') return
-    if (!Object.keys(this.data.pending).length) this._draftRevision = this.data.session.revision
     hit[field] = e.detail.value
     this.setData({ session, pending, saveError: '', justCompleted: false })
     this.selectActive(this.data.activeSid, this.data.lockedExerciseId)
@@ -723,29 +883,6 @@ Page({
     return this.drainSetEdits()
   },
 
-  async onRetrySet(e) {
-    const { sid } = e.currentTarget.dataset
-    if (this.data.setSaveErrors[sid]?.includes('重新核对')) {
-      if (this._writeBusy || this.data.finishing) return
-      const scope = this.workoutScope()
-      this._writeBusy = true
-      try {
-        const res = await trainingApi.getSession(getApp(), this.data.session.session_id)
-        if (this._unloaded || scope !== this.workoutScope()) return
-        this.applySession(res.data, false)
-        this._draftRevision = res.data.revision
-        this.cacheDraft()
-        this.setData({ ['setSaveErrors.' + sid]: '已载入最新版本，请核对本机输入后重试保存' })
-      } catch (err) {
-        if (scope === this.workoutScope()) this.setData({ saveError: err.message || '读取最新训练失败' })
-      } finally {
-        this._writeBusy = false
-      }
-      return
-    }
-    return this.onSetEditEnd(e)
-  },
-
   drainSetEdits() {
     if (this._autoSaving || this._writeBusy || this._unloaded || !this._saveQueue?.size) return this._autoSaving
     const sessionId = this.data.session?.session_id
@@ -758,7 +895,6 @@ Page({
         const [setId] = this._saveQueue
         this._saveQueue.delete(setId)
         if (!this.data.pending[setId]) continue
-        this.setData({ syncingSet: setId })
         try {
           await this.saveSet(setId)
           if (current()) this.setData({ ['setSaveErrors.' + setId]: '' })
@@ -770,7 +906,6 @@ Page({
       this._writeBusy = false
       this._autoSaving = null
       if (!current()) this._saveQueue.clear()
-      if (current()) this.setData({ syncingSet: '' })
     })
     return this._autoSaving
   },
@@ -780,15 +915,13 @@ Page({
     const owner = this.studentId() + ':' + getApp().globalData.role
     const hit = session.exercises.reduce((all, ex) => all.concat(ex.sets), []).find((set) => set.id === setId)
     if (!hit) throw Error('训练组不存在，请重新载入')
-    const undoing = hit.state === 'done' && state === 'pending'
-    const sentDraft = undoing ? {} : { ...this.data.pending[setId] }
-    const patch = { base_revision: this._draftRevision ?? session.revision }
+    const sentDraft = { ...this.data.pending[setId] }
+    const patch = {}
     for (const field of ['actualWeight', 'actualReps']) {
       const value = interaction.numberValue(hit[field], field === 'actualReps' ? 1 : 0, field === 'actualReps' ? 1000 : 2000, field === 'actualReps')
       if (value == null && state === 'done') throw Error('请填写本组实际重量与次数；自重训练重量可填 0')
-      if (!Object.prototype.hasOwnProperty.call(sentDraft, field)) continue
-      if (value == null && sentDraft[field] !== '') throw Error('请输入范围内的完整数值')
-      patch[field] = value
+      if (value == null && Object.prototype.hasOwnProperty.call(this.data.pending[setId] || {}, field)) throw Error('尚未填写完整，请输入数值后保存')
+      if (value != null) patch[field] = value
     }
     if (state) patch.state = state
     const res = await trainingApi.updateActualSet(getApp(), session.session_id, setId, patch)
@@ -797,14 +930,12 @@ Page({
     }
     const pending = Object.assign({}, this.data.pending)
     const latest = pending[setId]
-    if (!undoing && latest && Object.keys(latest).every(field => latest[field] === sentDraft[field])) delete pending[setId]
+    if (latest && Object.keys(latest).every(field => latest[field] === sentDraft[field])) delete pending[setId]
     const nextSession = JSON.parse(JSON.stringify(res.data))
-    this._draftRevision = Object.keys(pending).length ? nextSession.revision : undefined
     nextSession.exercises.forEach((ex) => ex.sets.forEach((set) => {
-      if (pending[set.id] && set.state !== 'done') Object.assign(set, pending[set.id])
+      if (pending[set.id]) Object.assign(set, pending[set.id])
     }))
-    this.setData({ session: nextSession, pending, ['setSaveErrors.' + setId]: '',
-      exerciseDone: Object.fromEntries(nextSession.exercises.map(ex => [ex.id, ex.sets.filter(set => set.state === 'done').length])) })
+    this.setData({ session: nextSession, pending, ['setSaveErrors.' + setId]: '' })
     this.selectActive(this.data.activeSid, this.data.lockedExerciseId)
     this.cacheDraft()
     return nextSession
@@ -814,8 +945,6 @@ Page({
     if (this._autoSaving) return this._autoSaving.then(() => this.onSetState(e))
     if (this._writeBusy || this.data.finishing || this._finishModal || this._abandonModal) return Promise.resolve()
     if (this.data.phase !== 'locked') return Promise.resolve()
-    const scope = this.workoutScope()
-    const sessionId = this.data.session.session_id
     const setId = e.currentTarget.dataset.sid
     const exercise = this.data.session.exercises.find(ex => ex.id === this.data.lockedExerciseId)
     if (!exercise?.sets.some(set => set.id === setId && set.state !== e.currentTarget.dataset.state)) return Promise.resolve()
@@ -849,114 +978,80 @@ Page({
           this.selectActive(setId, lockedId)
         }
       })
-      .catch((err) => {
-        if (this._unloaded || this.data.session?.session_id !== sessionId || scope !== this.workoutScope()) return
-        this.setData({ ['setSaveErrors.' + setId]: err.message || '保存失败，请重试' })
-      })
+      .catch((err) => this.setData({ saveError: (err.message || '保存失败') + '；本地输入仍保留，请重试。' }))
       .then(() => {
         this._writeBusy = false
-        if (!this._unloaded && scope === this.workoutScope()) {
-          this.setData({ savingSet: false })
-          this.drainSetEdits()
-        }
+        this.setData({ savingSet: false })
+        this.drainSetEdits()
       })
   },
 
   onFinish() {
     if (this._autoSaving) return this._autoSaving.then(() => this.onFinish())
-    if (this.data.finishing || this._writeBusy || this._finishModal || !this.data.session) return
-    if (this.data.addQueue.length) return getApp().toast('请先重试添加未同步的动作')
+    if (this.data.finishing || this._writeBusy || this._finishModal) return
     this.closeRest(true)
     const app = getApp()
     const session = this.data.session
-    const scope = this.workoutScope()
-    const unfinished = session.exercises.flatMap(ex => {
-      const groups = ex.sets.filter(set => set.state === 'pending' && set.required !== false)
-      return groups.length ? [ex.name + ' 第 ' + groups.map(set => set.setNo).join('、') + ' 组'] : []
-    })
     this._finishModal = true
-    wx.showModal({
+    dialog.confirm({
       title: '结束训练',
-      content: '已完成 ' + session.done_sets + ' 组。' + (unfinished.length
-        ? '以下未完成组将标为跳过：' + unfinished.slice(0, 3).join('；') + (unfinished.length > 3 ? '等' : '')
-        : '确认保存本次训练记录。'),
-      confirmText: '确认结束',
-      success: (res) => {
-        this._finishModal = false
-        if (!res.confirm || this._writeBusy || this.data.finishing || scope !== this.workoutScope()) return
-        this.setData({ finishing: true })
-        const completionKey = session.session_id + ':complete'
-        this._writeBusy = true
-        let flush = Promise.resolve()
-        Object.keys(this.data.pending).forEach((sid) => {
-          flush = flush.then(() => this.saveSet(sid).catch(err => {
-            if (!this._unloaded && scope === this.workoutScope()) {
-              this.setData({ ['setSaveErrors.' + sid]: err.message || '保存失败' })
-            }
-            throw err
-          }))
+      content: '已完成 ' + session.done_sets + ' 组。未完成组将标为跳过。重复点击不会重复累计次数。',
+      confirmText: '确认结束'
+    }).then((res) => {
+      this._finishModal = false
+      if (!res.confirm || this._writeBusy || this.data.finishing) return
+      this.setData({ finishing: true })
+      const completionKey = session.session_id + ':complete'
+      this._writeBusy = true
+      let flush = Promise.resolve()
+      Object.keys(this.data.pending).forEach((sid) => { flush = flush.then(() => this.saveSet(sid)) })
+      flush.then(() => trainingApi.finalizeSession(app, session.session_id, {
+        completionKey,
+        baseRevision: this.data.session.revision,
+        share: false,
+        actorRole: 'student'
+      }))
+        .then((resp) => {
+          this._writeBusy = false
+          const drafts = app.globalData.drafts || {}
+          delete drafts[this.draftKey(session)]
+          app.persist()
+          this.setData({
+            finishing: false,
+            session: null,
+            pending: {},
+            focusView: null,
+            nextHint: null,
+            activeSid: '',
+            activeGroup: null,
+            lockedExerciseId: '',
+            phase: 'picker',
+            justCompleted: false
+          })
+          const idem = resp.data.idempotent ? '\n（幂等：未重复计数）' : ''
+          const reward = resp.data.reward
+          let rewardLine = ''
+          if (reward && reward.awarded) rewardLine = '\n本次获得 ' + reward.points + ' 积分。'
+          else if (reward && reward.already) rewardLine = '\n这笔训练的积分已领取。'
+          if (reward && reward.achievements && reward.achievements.length) {
+            rewardLine += '\n新成就：' + reward.achievements.map((item) => item.title).join('、')
+          }
+          return dialog.alert({
+            title: '训练已保存',
+            content:
+              '完成 ' +
+              resp.data.session.done_sets +
+              ' 组。' +
+              idem +
+              rewardLine +
+              (resp.data.next_plan ? '\n已生成下次计划草稿（规则复制，未自动加量）。' : '')
+          }).then(() => this.reload())
         })
-        flush.then(() => {
-          if (this._unloaded || scope !== this.workoutScope()) throw Error('训练已切换')
-          return trainingApi.finalizeSession(app, session.session_id, {
-          completionKey,
-          baseRevision: this.data.session.revision,
-          share: false,
-          actorRole: 'student'
-          })
+        .catch((err) => {
+          this._writeBusy = false
+          this.setData({ finishing: false })
+          app.toast((err && err.message) || '结束失败')
         })
-          .then((resp) => {
-            this._writeBusy = false
-            if (this._unloaded || scope !== this.workoutScope()) return
-            const drafts = app.globalData.drafts || {}
-            delete drafts[this.draftKey(session)]
-            app.persist()
-            this.setData({
-              finishing: false,
-              session: null,
-              pending: {},
-              focusView: null,
-              nextHint: null,
-              activeSid: '',
-              activeGroup: null,
-              lockedExerciseId: '',
-              phase: 'picker',
-              justCompleted: false
-            })
-            const idem = resp.data.idempotent ? '\n（幂等：未重复计数）' : ''
-            const reward = resp.data.reward
-            let rewardLine = ''
-            if (reward && reward.awarded) rewardLine = '\n本次获得 ' + reward.points + ' 积分。'
-            else if (reward && reward.already) rewardLine = '\n这笔训练的积分已领取。'
-            if (reward && reward.achievements && reward.achievements.length) {
-              rewardLine += '\n新成就：' + reward.achievements.map((item) => item.title).join('、')
-            }
-            wx.showModal({
-              title: '训练已保存',
-              content:
-                '完成 ' +
-                resp.data.session.done_sets +
-                ' 组。' +
-                idem +
-                rewardLine +
-                (resp.data.next_plan ? '\n已生成下次计划草稿（规则复制，未自动加量）。' : ''),
-              showCancel: false,
-              success: () => {
-                this.reload()
-                if (typeof wx.navigateTo === 'function') {
-                  wx.navigateTo({ url: '/pages/training-report/index?id=' + encodeURIComponent(session.session_id) })
-                }
-              }
-            })
-          })
-          .catch((err) => {
-            this._writeBusy = false
-            if (this._unloaded || scope !== this.workoutScope()) return
-            this.setData({ finishing: false })
-            app.toast((err && err.message) || '结束失败')
-          })
-      },
-      fail: () => { this._finishModal = false }
     })
   },
 
@@ -965,42 +1060,41 @@ Page({
     this.closeRest(true)
     this._abandonModal = true
     const app = getApp()
-    wx.showModal({
+    dialog.confirm({
       title: '放弃本次',
       content: '不计训练次数，可重新从计划开始。',
       confirmText: '放弃',
-      success: (res) => {
-        this._abandonModal = false
-        if (!res.confirm || this._writeBusy || this.data.finishing) return
-        this._writeBusy = true
-        this.setData({ savingSet: true })
-        trainingApi
-          .abandonSession(app, this.data.session.session_id)
-          .then(() => {
-            const drafts = app.globalData.drafts || {}
-            delete drafts[this.draftKey(this.data.session)]
-            app.persist()
-            this._writeBusy = false
-            this.setData({
-              session: null,
-              pending: {},
-              savingSet: false,
-              focusView: null,
-              nextHint: null,
-              activeSid: '',
-              activeGroup: null,
-              lockedExerciseId: '',
-              phase: 'picker',
-              justCompleted: false
-            })
-            this.reload()
+      danger: true
+    }).then((res) => {
+      this._abandonModal = false
+      if (!res.confirm || this._writeBusy || this.data.finishing) return
+      this._writeBusy = true
+      this.setData({ savingSet: true })
+      trainingApi
+        .abandonSession(app, this.data.session.session_id)
+        .then(() => {
+          const drafts = app.globalData.drafts || {}
+          delete drafts[this.draftKey(this.data.session)]
+          app.persist()
+          this._writeBusy = false
+          this.setData({
+            session: null,
+            pending: {},
+            savingSet: false,
+            focusView: null,
+            nextHint: null,
+            activeSid: '',
+            activeGroup: null,
+            lockedExerciseId: '',
+            phase: 'picker',
+            justCompleted: false
           })
-          .catch((err) => {
-            this._writeBusy = false
-            this.setData({ savingSet: false, saveError: err.message || '放弃失败' })
-          })
-      },
-      fail: () => { this._abandonModal = false }
+          this.reload()
+        })
+        .catch((err) => {
+          this._writeBusy = false
+          this.setData({ savingSet: false, saveError: err.message || '放弃失败' })
+        })
     })
   }
 })

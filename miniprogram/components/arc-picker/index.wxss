@@ -1,0 +1,92 @@
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+}
+
+.arc {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: auto;
+  perspective: 900px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent);
+}
+
+.arc-item {
+  position: absolute;
+  /* 落在半圆弧内侧 */
+  left: 62%;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  width: 132rpx;
+  transform-origin: center center;
+}
+
+.arc-avatar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 100rpx;
+  height: 100rpx;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2rpx solid var(--line);
+  color: var(--muted);
+  font-size: 36rpx;
+  font-weight: 650;
+  box-shadow: 0 8rpx 22rpx rgba(20, 28, 20, 0.08);
+}
+
+.arc-item.is-on .arc-avatar {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 12rpx 28rpx rgba(40, 116, 78, 0.28);
+}
+
+.arc-name {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 22rpx;
+  line-height: 1.25;
+  color: var(--muted);
+}
+
+.arc-item.is-on .arc-name {
+  font-size: 26rpx;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.arc-dot {
+  position: absolute;
+  top: 6rpx;
+  right: 6rpx;
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 50%;
+  background: var(--warn, #c47b2b);
+  border: 2rpx solid var(--surface);
+}
+
+.arc-item.is-on .arc-dot {
+  border-color: var(--accent);
+}
+
+.arc.is-reduced .arc-avatar,
+.arc.is-reduced .arc-name {
+  transition: none;
+}

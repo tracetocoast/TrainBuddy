@@ -141,4 +141,5 @@
   <view class="food-local-note" wx:if="{{phase === 'pick' && photo && !mediaId}}">照片仍在本机；点击「识别并记录」后才会上传并创建任务。</view>
 
   <button class="link food-manual" bindtap="goDiary">改用手写记下这一餐 ›</button>
+  <ui-dialog id="ui-dialog" />
 </view>

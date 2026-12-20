@@ -2,6 +2,7 @@ const { requireLogin } = require('../../utils/guard')
 const bookingApi = require('../../services/bookingApi')
 const time = require('../../utils/time')
 const { SCHEDULE_CONFIG } = require('../../utils/scheduleConfig')
+const dialog = require('../../utils/dialog')
 
 Page({
   data: {
@@ -70,25 +71,24 @@ Page({
   onCancel() {
     const app = getApp()
     const b = this.data.booking
-    wx.showModal({
+    dialog.confirm({
       title: '取消预约',
       content: '确认取消？取消弹层点「取消」不会改动预约。',
-      confirmText: '确认取消',
-      success: (res) => {
-        if (!res.confirm) return
-        bookingApi
-          .cancelBooking(app, b.booking_id, {
-            actorId: app.globalData.session.user.userId,
-            role: app.globalData.role,
-            revision: b.revision,
-            reason: ''
-          })
-          .then(() => {
-            app.toast('已取消')
-            this.reload()
-          })
-          .catch((err) => app.toast((err && err.message) || '取消失败'))
-      }
+      confirmText: '确认取消'
+    }).then((res) => {
+      if (!res.confirm) return
+      bookingApi
+        .cancelBooking(app, b.booking_id, {
+          actorId: app.globalData.session.user.userId,
+          role: app.globalData.role,
+          revision: b.revision,
+          reason: ''
+        })
+        .then(() => {
+          app.toast('已取消')
+          this.reload()
+        })
+        .catch((err) => app.toast((err && err.message) || '取消失败'))
     })
   },
 
@@ -205,25 +205,24 @@ Page({
   submitChange(e) {
     const app = getApp()
     const startAt = Number(e.currentTarget.dataset.start)
-    wx.showModal({
+    dialog.confirm({
       title: '提交改期',
       content: '原课将保持已确认，直至教练接受新时段。取消弹层不会提交。',
-      confirmText: '提交',
-      success: (res) => {
-        if (!res.confirm) return
-        bookingApi
-          .requestChange(app, this.data.booking.booking_id, {
-            proposedStart: startAt,
-            courseTypeId: this.data.booking.course_type_id,
-            actorId: app.globalData.session.user.userId
-          })
-          .then(() => {
-            app.toast('改期已提交')
-            this.setData({ changing: false })
-            this.reload()
-          })
-          .catch((err) => app.toast((err && err.message) || '改期失败'))
-      }
+      confirmText: '提交'
+    }).then((res) => {
+      if (!res.confirm) return
+      bookingApi
+        .requestChange(app, this.data.booking.booking_id, {
+          proposedStart: startAt,
+          courseTypeId: this.data.booking.course_type_id,
+          actorId: app.globalData.session.user.userId
+        })
+        .then(() => {
+          app.toast('改期已提交')
+          this.setData({ changing: false })
+          this.reload()
+        })
+        .catch((err) => app.toast((err && err.message) || '改期失败'))
     })
   }
 })

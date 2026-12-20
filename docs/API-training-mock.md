@@ -1,4 +1,6 @@
-# 训练计划 / 会话 Mock（设计文档第 7 节）
+# 训练计划 / 会话接口说明（设计文档第 7 节）
+
+文件名仍为 `API-training-mock.md`，避免打断既有链接。现行实现由小程序 `trainingApi` 调用服务端 HTTP，不是页面内 Mock。
 
 实现：`miniprogram/services/trainingApi.js`
 

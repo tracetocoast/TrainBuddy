@@ -1,0 +1,23 @@
+<view
+  class="arc {{reduced ? 'is-reduced' : ''}}"
+  catchtouchstart="onStart"
+  catchtouchmove="onMove"
+  catchtouchend="onEnd"
+  catchtouchcancel="onEnd"
+>
+  <view
+    wx:for="{{poses}}"
+    wx:key="value"
+    class="arc-item {{item.selected ? 'is-on' : ''}}"
+    style="{{item.style}}"
+    data-value="{{item.value}}"
+    bindtap="onTap"
+    hover-class="none"
+  >
+    <view class="arc-avatar">
+      <text>{{item.avatar}}</text>
+      <view class="arc-dot" wx:if="{{item.attention}}"></view>
+    </view>
+    <text class="arc-name">{{item.label}}</text>
+  </view>
+</view>

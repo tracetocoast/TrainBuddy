@@ -18,4 +18,5 @@
     <button class="record-save" bindtap="onSave" disabled="{{saving || !value}}" loading="{{saving}}">保存本次测量</button>
     <view class="body-privacy">每次的时间与数值均保留，历史记录不会覆盖 · 仅自己可见</view>
   </block>
+  <ui-dialog id="ui-dialog" />
 </view>

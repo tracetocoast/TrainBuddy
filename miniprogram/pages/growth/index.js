@@ -9,7 +9,6 @@ const time = require('../../utils/time')
 const { visible, trainingAreas, displayTrainingTitle } = require('../../utils/trainingReport')
 
 Page({
-  onToggleStatistics() { this.setData({ showStatistics: !this.data.showStatistics }) },
   data: {
     role: 'student',
     monthLabel: '',
@@ -22,8 +21,22 @@ Page({
     dayError: '',
     bodyError: '',
     summary: null,
+    rhythm: 'week',
     weekBars: [],
-    fourWeekSummary: null,
+    monthBars: [],
+    monthChartWidth: 0,
+    monthStats: { sessionCount: 0, volumeKg: 0, emptySessions: true, emptyVolume: true },
+    heatWeeks: [],
+    heatMonths: [],
+    heatWidth: 0,
+    heatRange: '',
+    heatTotal: 0,
+    heatWeekdays: ['一', '二', '三', '四', '五', '六', '日'],
+    heatTip: '',
+    heatSelected: '',
+    heatTodayIndex: -1,
+    heatTodayCount: 0,
+    heatScrollLeft: 0,
     weekGoal: {
       rate: null,
       sessions: 0,
@@ -70,6 +83,54 @@ Page({
     if (selected && selected >= range.from && selected <= range.to) return selected
     if (today >= range.from && today <= range.to) return today
     return range.from
+  },
+
+  onRhythm(e) {
+    const rhythm = e.currentTarget.dataset.rhythm
+    if (!['week', 'month', 'year'].includes(rhythm) || rhythm === this.data.rhythm) return
+    const patch = { rhythm: rhythm }
+    if (rhythm === 'year') Object.assign(patch, this.heatTodayPatch())
+    else Object.assign(patch, { heatTip: '', heatSelected: '' })
+    this.setData(patch, () => {
+      if (rhythm === 'year') this.scrollHeatToToday()
+    })
+  },
+
+  heatTodayPatch() {
+    const today = time.todayKey()
+    const p = time.parseDateKey(today)
+    const count = Number(this.data.heatTodayCount) || 0
+    return {
+      heatSelected: today,
+      heatTip: p ? p.m + '月' + p.day + '日 · ' + (count ? count + ' 次训练' : '当天没有训练') : ''
+    }
+  },
+
+  scrollHeatToToday() {
+    const index = this.data.heatTodayIndex
+    if (typeof index !== 'number' || index < 0 || !wx.createSelectorQuery) return
+    const run = () => {
+      wx.createSelectorQuery().select('.heat-scroll').boundingClientRect((rect) => {
+        if (!rect || !rect.width) return
+        const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
+        const pxPerRpx = ((info && info.windowWidth) || 375) / 750
+        const left = Math.max(0, Math.round(index * 34 * pxPerRpx - rect.width / 2 + 13 * pxPerRpx))
+        this.setData({ heatScrollLeft: left === this.data.heatScrollLeft ? left + 1 : left })
+      }).exec()
+    }
+    if (wx.nextTick) wx.nextTick(run)
+    else run()
+  },
+
+  onHeatCell(e) {
+    const date = e.currentTarget.dataset.date
+    if (!date) return
+    const count = Number(e.currentTarget.dataset.count) || 0
+    const p = time.parseDateKey(date)
+    this.setData({
+      heatSelected: date,
+      heatTip: p.m + '月' + p.day + '日 · ' + (count ? count + ' 次训练' : '当天没有训练')
+    })
   },
 
   onMoveMonth(e) {
@@ -134,21 +195,6 @@ Page({
           return true
         }).sort((a, b) => String(b.business_date).localeCompare(String(a.business_date)) || (b.ended_at || 0) - (a.ended_at || 0))
         const byDate = Object.create(null)
-        const recent = sessions.filter(row => row.business_date >= time.addDays(today, -27) && row.business_date <= today)
-        const uniqueExercises = new Set()
-        const fourWeekBars = [0, 0, 0, 0]
-        for (const row of recent) {
-          for (const exercise of row.exercises || []) {
-            if (exercise.exerciseId && (exercise.sets || []).some(set => set.state === 'done')) uniqueExercises.add(exercise.exerciseId)
-          }
-          for (let week = 0; week < 4; week++) {
-            if (row.business_date <= time.addDays(today, -21 + 7 * week)) {
-              fourWeekBars[week]++
-              break
-            }
-          }
-        }
-        const peak = Math.max(1, ...fourWeekBars)
         for (const row of sessions) {
           const areas = trainingAreas(row)
           const doneSets = (row.exercises || []).reduce((sum, ex) => sum + (ex.sets || []).filter(set => set.state === 'done').length, 0)
@@ -163,6 +209,8 @@ Page({
         this._history = { studentId, byDate, measures: bodyRes.data || [] }
         const summary = sumRes.data
         const weekBars = insights.presentWeekBars(summary && summary.bars)
+        const monthView = insights.presentMonthBars(sessions, today)
+        const yearView = insights.presentYearHeat(sessions, today)
         const rate = summary && summary.planCompletionRate != null ? summary.planCompletionRate : null
         const weekGoal = {
           rate,
@@ -176,15 +224,30 @@ Page({
         const selectedDate = this.clampSelected(range, today)
         const cells = this.buildCalendar(range.from, range.to, markerMap, measureDates, today, selectedDate)
         const p = time.parseDateKey(calendarMonth + '-01')
+        const todayParts = time.parseDateKey(today)
+        const yearTip = todayParts.m + '月' + todayParts.day + '日 · ' + (yearView.todayCount ? yearView.todayCount + ' 次训练' : '当天没有训练')
+        const keepYear = this.data.rhythm === 'year'
         this.setData({
           summary,
           bodyError: bodyRes.failed ? '身体数据读取失败' : '',
           weekBars,
-          fourWeekSummary: {
-            sessions: recent.length, days: new Set(recent.map(row => row.business_date)).size,
-            exercises: uniqueExercises.size,
-            bars: fourWeekBars.map((count, index) => ({ index, count, height: Math.round(count / peak * 120) }))
+          monthBars: monthView.bars,
+          monthChartWidth: monthView.bars.length * 48,
+          monthStats: {
+            sessionCount: monthView.sessionCount,
+            volumeKg: monthView.volumeKg,
+            emptySessions: monthView.emptySessions,
+            emptyVolume: monthView.emptyVolume
           },
+          heatWeeks: yearView.weeks,
+          heatMonths: yearView.months,
+          heatWidth: yearView.width,
+          heatRange: yearView.rangeLabel,
+          heatTotal: yearView.total,
+          heatTodayIndex: yearView.todayIndex,
+          heatTodayCount: yearView.todayCount,
+          heatTip: keepYear ? yearTip : '',
+          heatSelected: keepYear ? today : '',
           weekGoal,
           calendarMonth,
           selectedDate,
@@ -204,6 +267,8 @@ Page({
               ' 组'
           })),
           chartReady: true
+        }, () => {
+          if (keepYear) this.scrollHeatToToday()
         })
         return this.loadDayDetail(selectedDate)
       })
@@ -258,24 +323,21 @@ Page({
   },
 
   onHistoryTab(e) {
-    const tab = e.currentTarget.dataset.tab
-    if (!['training', 'body', 'meal'].includes(tab) || tab === this.data.historyTab) return
-    this.setData({ historyTab: tab })
-    if (this.data.selectedDate && !this.data.loading) this.loadDayDetail(this.data.selectedDate)
+    this.setData({ historyTab: e.currentTarget.dataset.tab })
+    if (this.data.historyTab === 'meal' && this.data.selectedDate && !this.data.loading) this.loadDayDetail(this.data.selectedDate)
   },
 
   loadDayDetail(date) {
     const app = getApp()
     const studentId = this.studentId()
     const generation = this._dayGeneration = (this._dayGeneration || 0) + 1
-    const current = () => this._dayGeneration === generation && this.studentId() === studentId &&
-      this.data.selectedDate === date && this.data.historyTab === 'meal'
+    const current = () => this._dayGeneration === generation && this.studentId() === studentId && this.data.selectedDate === date
     const history = this._history?.studentId === studentId ? this._history : null
     const measures = (history?.measures || []).filter(row => row.date === date).map(row => ({
       id: row.id || row.date + '_' + (row.time || ''),
       time: row.time || row.timeLabel || '时间未记录',
-      text: bodyApi.METRICS.filter(metric => ['weight', 'bodyFat'].includes(metric.key) || row.values?.[metric.key] != null)
-        .map(metric => metric.label + ' ' + (row.values?.[metric.key] == null ? '未记录' : row.values[metric.key] + metric.unit)).join(' · ')
+      text: bodyApi.METRICS.filter(metric => row.values?.[metric.key] != null)
+        .map(metric => metric.label + ' ' + row.values[metric.key] + metric.unit).join(' · ')
     }))
     this.setData({ dayError: '', dayLoading: this.data.historyTab === 'meal',
       dayDetail: { date, sessions: history?.byDate[date] || [], measures, meals: [] } })
@@ -283,20 +345,13 @@ Page({
     return diaryApi.getDailyView(app, studentId, date).then(({ data }) => {
       if (!current()) return
       const labels = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐', snack: '加餐' }
-      const rawMeals = data.meals || []
-      const meals = rawMeals.map(meal => {
+      const meals = (data.meals || []).map(meal => {
         const macros = meal.macrosG || meal.macros_g || {}
         const nutrition = [['carbs', '碳水'], ['protein', '蛋白质'], ['fat', '脂肪']]
           .filter(([key]) => Number.isFinite(macros[key]))
           .map(([key, label]) => label + ' ' + macros[key] + 'g').join(' · ')
         return { id: meal.id, title: labels[meal.mealType] || '饮食', food: meal.foodText || '食物未记录', portion: meal.portionText || '', nutrition }
       })
-      for (const type of ['breakfast', 'lunch', 'dinner']) {
-        if (!rawMeals.some(meal => meal.mealType === type)) meals.push({ id: 'missing-' + type, title: labels[type], food: '未记录' })
-      }
-      const order = Object.values(labels)
-      const rank = title => order.includes(title) ? order.indexOf(title) : order.length
-      meals.sort((a, b) => rank(a.title) - rank(b.title))
       this.setData({ 'dayDetail.meals': meals, dayLoading: false })
     }).catch(err => {
       if (current()) this.setData({ dayError: err.message || '饮食读取失败', dayLoading: false })

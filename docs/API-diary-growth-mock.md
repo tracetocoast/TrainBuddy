@@ -1,6 +1,6 @@
-# 日记 / 成长 / 动作库 Mock 契约（S06 / S07 / S08）
+# 日记 / 成长 / 动作库接口说明（S06 / S07 / S08）
 
-对应设计文档第 8 节。本地演示，数据写入 `globalData.diary` / `training` / `exerciseMeta`，经 `store` 持久化（`lianzida_state_v5`）。
+文件名仍为 `API-diary-growth-mock.md`，避免打断既有链接。现行实现由小程序对应 service 调用服务端 HTTP。下文若仍写本地 `globalData` 持久化，只保留为早期约定，不以它代替当前接口。
 
 ## S06 动作库 `exerciseApi`
 

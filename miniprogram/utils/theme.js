@@ -10,15 +10,15 @@ const SKINS = {
   },
   light: {
     skinClass: '',
-    navBg: '#fafbf7',
+    navBg: '#ffffff',
     navFront: '#000000',
-    winBg: '#fafbf7'
+    winBg: '#ffffff'
   },
   dark: {
     skinClass: 'skin-dark',
-    navBg: '#0f1512',
+    navBg: '#090909',
     navFront: '#ffffff',
-    winBg: '#0f1512'
+    winBg: '#090909'
   }
 }
 
@@ -46,7 +46,7 @@ function colors(skin) {
 
 /** 立刻改原生窗口/导航栏底色，不依赖页面 data。切页前调用，缩短露浅色底的空窗。 */
 function applyNativeWindow(skin) {
-  const conf = colors(skin || 'fieldNotes')
+  const conf = colors(skin)
   try {
     wx.setNavigationBarColor({
       frontColor: conf.navFront,

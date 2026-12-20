@@ -1,6 +1,6 @@
-<page-meta background-color="{{pageBg}}" />
-<view class="page page-solo diary-page {{reduced ? 'ui-reduced ix-reduced' : ''}} field-notes {{skinClass}}">
-  <view class="diary-hero">
+<page-meta wx:if="{{!embedded}}" background-color="{{pageBg}}" />
+<view class="{{embedded ? 'diary-embed' : 'page page-solo'}} diary-page {{reduced ? 'ui-reduced ix-reduced' : ''}} {{skinClass}}">
+  <view class="diary-hero" wx:if="{{!embedded}}">
     <view class="diary-kicker">DAILY LOG</view>
     <view class="diary-title">每日记录</view>
     <view class="diary-lead">折叠查看各模块；教练同步的课后点评会出现在顶部。</view>
@@ -295,8 +295,4 @@
     </view>
   </view>
 
-  <view class="ix-preference diary-motion">
-    <text>减少动态效果</text>
-    <switch checked="{{reduced}}" bindchange="onMotion" color="#28744e" aria-label="减少动态效果" />
-  </view>
 </view>

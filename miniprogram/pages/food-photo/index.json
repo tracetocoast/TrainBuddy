@@ -1,1 +1,6 @@
-{ "navigationBarTitleText": "拍照记饮食" }
+{
+  "navigationBarTitleText": "拍照记饮食",
+  "usingComponents": {
+    "ui-dialog": "/components/ui-dialog/index"
+  }
+}

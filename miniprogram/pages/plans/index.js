@@ -1,7 +1,7 @@
 const { requireLogin } = require('../../utils/guard')
 const trainingApi = require('../../services/trainingApi')
 const planSchedule = require('../../utils/planSchedule')
-const { todayKey } = require('../../utils/time')
+const dialog = require('../../utils/dialog')
 
 const ACTION_RPX = 208
 const FILTERS = [
@@ -9,18 +9,10 @@ const FILTERS = [
   { key: 'coach', label: '教练计划' },
   { key: 'mine', label: '我的计划' }
 ]
-const STUDENT_FILTERS = [
-  { key: 'all', label: '全部' },
-  { key: 'available', label: '可执行' },
-  { key: 'draft', label: '草稿' },
-  { key: 'coach', label: '教练计划' }
-]
 
 function matchFilter(item, key) {
   if (key === 'coach') return item.author_role === 'coach'
   if (key === 'mine') return item.author_role !== 'coach'
-  if (key === 'available') return !!item.published && planSchedule.isOpenOnDate(item.published, todayKey())
-  if (key === 'draft') return !!item.can_edit && !!item.latest_draft
   return true
 }
 
@@ -30,8 +22,11 @@ function decoratePlans(list, filterKey) {
     .map((item) => Object.assign({}, item, {
       offset: 0,
       swiping: false,
-      scheduleText: item.published ? planSchedule.scheduleLabel(item.published) : '尚未发布',
-      canStartToday: !!item.published && planSchedule.isOpenOnDate(item.published, todayKey())
+      scheduleText: item.published
+        ? planSchedule.scheduleLabel(item.published)
+        : item.latest_draft
+          ? planSchedule.scheduleLabel(item.latest_draft)
+          : '尚未发布'
     }))
 }
 
@@ -60,7 +55,6 @@ Page({
     this.setData({
       isCoach: role === 'coach',
       isStudent: role === 'student',
-      filters: role === 'student' ? STUDENT_FILTERS : FILTERS,
       canCreate: role === 'student' || !!studentId,
       studentId, loading: !!studentId, error: '',
       actionWidth: this._actionWidth
@@ -82,12 +76,6 @@ Page({
       filterKey: key,
       plans: decoratePlans(this._allPlans || [], key)
     })
-  },
-
-  goStart(e) {
-    if (this.data.isStudent && e.currentTarget.dataset.id) {
-      wx.navigateTo({ url: '/pages/workout/index?plan=' + encodeURIComponent(e.currentTarget.dataset.id) })
-    }
   },
 
   actionWidth() {
@@ -169,20 +157,16 @@ Page({
     const id = e.currentTarget.dataset.id
     const title = e.currentTarget.dataset.title || '该计划'
     this._deleteModal = true
-    wx.showModal({
+    dialog.confirm({
       title: '删除训练计划',
       content: '确定删除「' + title + '」吗？删除后无法恢复。',
       confirmText: '删除',
-      confirmColor: '#b42332',
       cancelText: '取消',
-      success: (res) => {
-        this._deleteModal = false
-        if (!res.confirm) return
-        this.deletePlan(id)
-      },
-      fail: () => {
-        this._deleteModal = false
-      }
+      danger: true
+    }).then((res) => {
+      this._deleteModal = false
+      if (!res.confirm) return
+      this.deletePlan(id)
     })
   },
 
@@ -206,14 +190,10 @@ Page({
 
   onCreatePlan() {
     if (this._creating || !this.data.canCreate) return
-    this._creating = true
-    this.setData({ creating: true })
-    const app = getApp()
-    const payload = this.data.isCoach ? { studentId: this.data.studentId, title: '训练计划' } : { title: '我的训练计划' }
-    trainingApi.createManualPlan(app, payload)
-      .then((res) => wx.navigateTo({ url: '/pages/plan-edit/index?id=' + res.data.plan_id }))
-      .catch((err) => app.toast((err && err.message) || '创建失败'))
-      .then(() => { this._creating = false; this.setData({ creating: false }) })
+    const query = this.data.isCoach
+      ? 'new=1&studentId=' + encodeURIComponent(this.data.studentId || '')
+      : 'new=1'
+    wx.navigateTo({ url: '/pages/plan-edit/index?' + query })
   },
 
   goView(e) {

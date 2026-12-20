@@ -1,6 +1,6 @@
-# 微信云开发（可选）
+# 微信云开发（未实现）
 
-当前主路径是本地/云托管 **Node HTTP**（`../server`），契约见 `docs/API-server.md`。
+本目录只有这份说明，没有云函数代码。当前主路径是本地/云托管 **Node HTTP**（`../server`），契约见 `docs/API-server.md`。
 
 若改用云函数，请保持：
 

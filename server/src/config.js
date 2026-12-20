@@ -52,7 +52,7 @@ module.exports = {
     timezone: 'Asia/Shanghai',
     defaultDurationMin: 60,
     defaultBufferMin: 0,
-    openDaysAhead: 14,
+    openDaysAhead: 30,
     minBookAheadMin: 120,
     cancelOrChangeAheadMin: 12 * 60,
     pendingExpireMin: 120,

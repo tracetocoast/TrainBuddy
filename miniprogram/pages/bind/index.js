@@ -1,6 +1,7 @@
 const { requireLogin } = require('../../utils/guard')
 const { CONSENT_CATEGORIES } = require('../../utils/constants')
 const bindingApi = require('../../services/bindingApi')
+const dialog = require('../../utils/dialog')
 
 Page({
   data: {
@@ -56,16 +57,14 @@ Page({
         scopes: this.data.scopes
       })
       .then((binding) => {
-        wx.showModal({
+        dialog.alert({
           title: '绑定成功',
           content:
             '已与「' +
             binding.coachName +
-            '」建立服务关系。可在个人中心管理授权或解绑。',
-          showCancel: false,
-          success() {
-            wx.navigateBack({ fail: () => wx.redirectTo({ url: '/pages/profile/index' }) })
-          }
+            '」建立服务关系。可在个人中心管理授权或解绑。'
+        }).then(() => {
+          wx.navigateBack({ fail: () => wx.redirectTo({ url: '/pages/profile/index' }) })
         })
       })
       .catch((err) => {
