@@ -107,6 +107,15 @@
   animation: ui-sheet-in var(--ix-panel) var(--ease-spring);
 }
 
+.ui-dialog-sheet-head {
+  padding: 32rpx 36rpx 12rpx;
+  text-align: center;
+}
+
+.ui-dialog-sheet-head .ui-dialog-body {
+  margin-top: 10rpx;
+}
+
 .ui-dialog-sheet-item {
   min-height: 108rpx;
   padding: 0 32rpx;
@@ -119,7 +128,8 @@
   border-top: 1rpx solid var(--line);
 }
 
-.ui-dialog-sheet-item:first-child {
+.ui-dialog-sheet-item:first-child,
+.ui-dialog-sheet-head + .ui-dialog-sheet-item {
   border-top: none;
 }
 

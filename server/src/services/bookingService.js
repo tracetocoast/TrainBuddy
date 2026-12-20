@@ -765,20 +765,6 @@ function getBooking(app, bookingId) {
   return Promise.resolve({ data: presentBooking(b), request_id: makeId('req') })
 }
 
-function statusLabel(status) {
-  const map = {
-    pending: '待确认',
-    confirmed: '已确认',
-    rejected: '已拒绝',
-    cancelled: '已取消',
-    expired: '已失效',
-    in_progress: '进行中',
-    completed: '已完成',
-    no_show: '缺席'
-  }
-  return map[status] || status
-}
-
 module.exports = {
   ensureStore,
   getSlots,
@@ -794,7 +780,6 @@ module.exports = {
   listBookings,
   listPendingChanges,
   getBooking,
-  statusLabel,
   presentBooking,
   SCHEDULE_CONFIG
 }

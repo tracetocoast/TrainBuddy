@@ -1,6 +1,6 @@
 # TrainBuddy 开发接手指南
 
-更新：2026-12-13。当前工作区在 `srz_release`，代码记录到 [V1.34](releases/V1.34.md)。未特别指定分支时，协作仍沿用已有 `main`；用户指定 `srz_release` 或 `hyy_release` 时使用已有分支，不自行新建。先读本文，再读 [V1.34 教练学员转盘](design-archive/V1.34/README.md)、[V1.33 训练页与进展节奏](design-archive/V1.33/README.md)、[V1.32 学员约课](design-archive/V1.32/README.md)、[V1.31 弹窗与首页叠层](design-archive/V1.31/README.md)、[V1.30 首页搭子](design-archive/V1.30/README.md) 与 [V1.27 品牌色](design-archive/V1.27/README.md)。动作库仍为固定搜索、左侧分类、顶部器械和双列卡片，结果分页由内部 scroll-view 触底驱动，不能只依赖页面 onReachBottom。分页查询使用末尾 bodyPart，视口分类 activeBodyPart 仅用于导航高亮；sectionHistory 保存已完成分类，不要将两者混用。关键词搜索不自动跨分类。本文件记录接手步骤，不代表生产发布验收。早期 V1.3–V1.6 的设计细节仍在对应归档里。
+更新：2026-12-20。当前工作区在 `srz_release`，代码记录到 [V1.39](releases/V1.39.md)。未特别指定分支时，协作仍沿用已有 `main`；用户指定 `srz_release` 或 `hyy_release` 时使用已有分支，不自行新建。先读本文，再读 [V1.39 本阶段汇总](design-archive/V1.39/README.md)、[V1.38 计划草稿拦截与编辑页](design-archive/V1.38/README.md)、[V1.37 计划生效时间](design-archive/V1.37/README.md)、[V1.36 教练自然周课表](design-archive/V1.36/README.md)、[V1.35 冗余清理](design-archive/V1.35/README.md)、[V1.34 教练学员转盘](design-archive/V1.34/README.md)、[V1.33 训练页与进展节奏](design-archive/V1.33/README.md)、[V1.32 学员约课](design-archive/V1.32/README.md)、[V1.31 弹窗与首页叠层](design-archive/V1.31/README.md)、[V1.30 首页搭子](design-archive/V1.30/README.md) 与 [V1.27 品牌色](design-archive/V1.27/README.md)。动作库仍为固定搜索、左侧分类、顶部器械和双列卡片，结果分页由内部 scroll-view 触底驱动，不能只依赖页面 onReachBottom。分页查询使用末尾 bodyPart，视口分类 activeBodyPart 仅用于导航高亮；sectionHistory 保存已完成分类，不要将两者混用。关键词搜索不自动跨分类。本文件记录接手步骤，不代表生产发布验收。早期 V1.3–V1.6 的设计细节仍在对应归档里。
 
 ## 新电脑第一次启动（Windows PowerShell）
 
@@ -68,7 +68,7 @@ node scripts/check-interaction-build.cjs
 | 品牌与皮肤 | components/brand-logo、styles/tokens.wxss、styles/skin-dark.wxss、utils/theme.js | 圆形头盔标志；浅色白底黑字，深色近黑底；强调色为驼金与青铜。减少动效的开关在个人中心 |
 | 教练记录 | pages/record、components/voice-input、utils/speechComposer | voice-input 仅展示状态；原文、候选、实际训练组不同层；不要合并成同一份数据 |
 | 学员详情 | pages/student-profile | 训练历史和计划优先，授权生活资料折叠；私人备注不得展示给学员 |
-| 工作台/日程 | pages/home、booking、schedule-rules | 待确认不是预约成功；演示排班仅 develop 且 demo=1 的显式入口 |
+| 工作台/日程 | pages/home、booking、schedule-rules | 教练日视图看当天时间轴，周视图看自然周课表摘要；待确认不是预约成功；演示排班仅 develop 且 demo=1 的显式入口 |
 | 体态 | pages/ai?tool=posture | 直达模式；照片仍归当前登录账号，不自动变成所选学员的照片或评估 |
 | 动作库 | pages/exercises、exercise-detail、server/src/data/exercise-catalog.json | 公开目录 800+；筛选分页；示范图 jsDelivr；自定义动作不进公开列表 |
 | 样式 | styles/tokens、styles/skin-dark、页面 WXSS | 黑金青铜语义色；不靠连续追加覆盖修样式 |
@@ -91,4 +91,4 @@ node scripts/check-interaction-build.cjs
 
 ## V1.24 学员报告接手补充（2026-11-09）
 
-学员训练页通过report-history组件读取completed历史，独立training-report详情重新GET授权并以trainingReport白名单投影展示；教练课后记录须shared_at有效。只用public_note，不拆独立建议、不复制私人备注。原始方案标题V1.3保留在来源，代码版本V1.24。见docs/design-archive/student-report-p0/README.md与docs/releases/V1.24.md。肌群图/导出/分享未实施，模拟器实际截图和真机视觉未验证。API/ASR/Prompt不变。
+V1.24 起独立 training-report 详情重新 GET 授权并以 trainingReport 白名单投影展示；教练课后记录须 shared_at 有效。只用 public_note。原 `report-history` 组件已在 V1.35 删除，历史列表改由训练页枢纽 / 学员档案等入口承接。见 docs/design-archive/student-report-p0/README.md、docs/releases/V1.24.md 与 docs/releases/V1.35.md。肌群图/导出/分享未实施。API/ASR/Prompt 不变。

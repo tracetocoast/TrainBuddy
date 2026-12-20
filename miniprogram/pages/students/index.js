@@ -91,10 +91,7 @@ function scopeSummary(scopes) {
 Page({
   data: {
     role: 'coach',
-    keyword: '',
-    filterMode: 'all',
     all: [],
-    filtered: [],
     todoCount: 0,
     probeId: '',
     probeResult: '',
@@ -156,17 +153,6 @@ Page({
       statusLabel: needsAttention ? '待处理' : lastTrainDate ? '近期有课' : '已绑定',
       statusTone: needsAttention ? 'warn' : lastTrainDate ? 'ok' : 'muted'
     })
-  },
-
-  applyFilter() {
-    const keyword = (this.data.keyword || '').trim()
-    const mode = this.data.filterMode
-    const filtered = (this.data.all || []).filter((item) => {
-      if (mode === 'todo' && !item.needsAttention) return false
-      if (!keyword) return true
-      return (item.name + item.studentId + item.attentionLabel + item.lastTrainLabel).indexOf(keyword) !== -1
-    })
-    this.setData({ filtered })
   },
 
   reload() {
@@ -257,12 +243,10 @@ Page({
             avatar: item.avatar || '?',
             attention: !!item.needsAttention
           })),
-          keyword: this.data.keyword,
           probeResult: '',
           loading: false,
           error: ''
         })
-        this.applyFilter()
         this.showStudent(chosen)
       })
       .catch((err) => {
@@ -272,18 +256,6 @@ Page({
           error: (err && err.message) || '学员列表读取失败，请重试'
         })
       })
-  },
-
-  onSearch(e) {
-    this.setData({ keyword: e.detail.value || '' })
-    this.applyFilter()
-  },
-
-  onFilterMode(e) {
-    const mode = e.currentTarget.dataset.mode
-    if (!['all', 'todo'].includes(mode)) return
-    this.setData({ filterMode: mode })
-    this.applyFilter()
   },
 
   onToggleDiagnostics() {
@@ -403,26 +375,6 @@ Page({
 
   goInvite() {
     wx.navigateTo({ url: '/pages/profile/index?invite=1' })
-  },
-
-  onOpenStudent(e) {
-    const app = getApp()
-    const studentId = e.currentTarget.dataset.id
-    const check = canCoachReadStudent(app, app.globalData.session.user.userId, studentId)
-    if (!check.ok) {
-      app.toast(check.message || '无权访问')
-      return
-    }
-    app.globalData.activeSubjectId = studentId
-    app.globalData.student = e.currentTarget.dataset.name
-    app.persist()
-    wx.navigateTo({
-      url:
-        '/pages/student-profile/index?studentId=' +
-        studentId +
-        '&name=' +
-        encodeURIComponent(e.currentTarget.dataset.name || '')
-    })
   },
 
   onContact() {

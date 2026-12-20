@@ -142,7 +142,7 @@
   <!-- ========== 教练排课 ========== -->
   <block wx:elif="{{role === 'coach'}}">
     <view class="ix-error" wx:if="{{slotsError}}">{{slotsError}}<button class="secondary" bindtap="refresh">重试加载</button></view>
-    <view class="schedule-header"><view><view class="title">日程</view><view class="sub">课程安排与预约确认</view></view><button class="link" bindtap="onScheduleTools">设置</button></view>
+    <view class="schedule-header"><view><view class="title">日程</view><view class="sub">本周安排与当日课程</view></view><button class="link" bindtap="onScheduleTools">设置</button></view>
     <view class="schedule-tools" wx:if="{{showScheduleTools}}"><button class="secondary" bindtap="goRules">周规则与日期例外</button></view>
     <view class="bk-load" wx:if="{{coachLoading}}">
       <view class="bk-load-bar" wx:if="{{!reduced}}"></view>
@@ -195,7 +195,7 @@
         <button
           wx:for="{{dateList}}"
           wx:key="dateKey"
-          class="date-btn {{item.isSelected ? 'chosen is-selected' : ''}} {{item.isToday ? 'is-today' : ''}} {{item.availClass}}"
+          class="date-btn {{item.isSelected ? 'chosen is-selected' : ''}} {{item.isToday ? 'is-today' : ''}}"
           data-key="{{item.dateKey}}"
           bindtap="onPickDate"
           hover-class="date-press"
@@ -205,6 +205,8 @@
           <text class="date-day">{{item.day}}</text>
         </button>
       </scroll-view>
+
+      <view class="day-heading" wx:if="{{coachDayHeading}}">{{coachDayHeading}}</view>
 
       <view class="timeline" wx:if="{{coachDayBookings.length}}">
         <view
@@ -238,31 +240,72 @@
       </view>
       <view class="card sub" wx:if="{{!coachLoading && !slotsError && !coachDayBookings.length}}">当日暂无课程</view>
 
-      <button class="link open-slots-toggle" bindtap="onOpenSlotsToggle">{{showOpenSlots ? '收起开放时段' : '查看开放时段'}}</button>
+      <button class="link open-slots-toggle" bindtap="onOpenSlotsToggle">{{showOpenSlots ? '收起可约空档' : '查看可约空档'}}</button>
       <view wx:if="{{showOpenSlots}}">
-        <view class="sub">显示前 8 个开放时段，提交预约时再次确认。</view>
+        <view class="sub open-slots-hint">学员还可预约的空档（仅参考，不代替排班设置）。最多显示 8 个。</view>
         <view class="open-slot-chip" wx:for="{{openSlotsPreview}}" wx:key="startAt">{{item.startLabel}}–{{item.endLabel}} 可约</view>
-        <view class="card sub" wx:if="{{!coachLoading && !slotsError && !openSlotsPreview.length}}">当日无开放空档</view>
+        <view class="card sub" wx:if="{{!coachLoading && !slotsError && !openSlotsPreview.length}}">当日无可约空档</view>
       </view>
     </block>
 
-    <!-- 周视图 -->
+    <!-- 周视图：自然周课表 -->
     <block wx:if="{{coachTab === 'week'}}">
-      <view class="week-grid">
-        <button
-          class="week-col {{item.isToday ? 'is-today' : ''}} {{item.isSelected ? 'is-selected' : ''}}"
+      <view class="week-nav">
+        <button class="week-shift" data-dir="-1" bindtap="onShiftCoachWeek" hover-class="none" aria-label="上周">‹</button>
+        <view class="week-range">{{weekRangeLabel || '本周'}}</view>
+        <button class="week-shift" data-dir="1" bindtap="onShiftCoachWeek" hover-class="none" aria-label="下周">›</button>
+      </view>
+
+      <view class="week-agenda">
+        <view
+          class="week-row {{item.isToday ? 'is-today' : ''}} {{item.isSelected ? 'is-selected' : ''}} {{item.isEmpty ? 'is-empty' : ''}}"
           wx:for="{{weekSummary}}"
           wx:key="dateKey"
-          data-key="{{item.dateKey}}"
-          bindtap="onPickWeekDay"
-          hover-class="date-press"
         >
-          <view class="week-hd"><text>{{item.weekday}}</text><text class="week-day">{{item.day}}</text></view>
-          <view class="week-n">{{item.count}}</view>
-          <view class="week-hint {{item.pendingCount ? 'is-pending' : ''}}">{{item.hint}}</view>
-        </button>
+          <button
+            class="week-rail"
+            data-key="{{item.dateKey}}"
+            bindtap="onPickWeekDay"
+            hover-class="date-press"
+            aria-label="{{item.weekday}} {{item.day}}日"
+          >
+            <text class="week-rail-wd">{{item.weekdayShort}}</text>
+            <text class="week-rail-day">{{item.day}}</text>
+            <text class="week-rail-tag" wx:if="{{item.isToday}}">今</text>
+          </button>
+
+          <view class="week-body">
+            <view class="week-body-bar" wx:if="{{!item.isEmpty}}">
+              <text class="week-body-count">{{item.count}} 节</text>
+              <text class="week-body-pending" wx:if="{{item.pendingCount}}">{{item.pendingCount}} 待确认</text>
+              <button
+                class="week-body-go"
+                data-key="{{item.dateKey}}"
+                bindtap="onPickWeekDay"
+                hover-class="none"
+              >当天 ›</button>
+            </view>
+            <view class="week-empty" wx:if="{{item.isEmpty}}">休息 / 暂无课</view>
+            <button
+              class="week-lesson {{lesson.isPending ? 'is-pending' : ''}}"
+              wx:for="{{item.lessons}}"
+              wx:for-item="lesson"
+              wx:key="booking_id"
+              data-id="{{lesson.booking_id}}"
+              bindtap="goDetail"
+              hover-class="bk-card-press"
+            >
+              <text class="week-lesson-time">{{lesson.startLabel}}</text>
+              <view class="week-lesson-copy">
+                <text class="week-lesson-name">{{lesson.student_name}}</text>
+                <text class="week-lesson-course" wx:if="{{lesson.course_name}}">{{lesson.course_name}}</text>
+              </view>
+              <text class="week-lesson-status {{lesson.statusPillClass}}">{{lesson.statusLabel}}</text>
+            </button>
+          </view>
+        </view>
       </view>
-      <view class="card sub">点击某一天进入日视图；数字为真实待上／进行中／待确认课程数。</view>
+      <view class="card sub" wx:if="{{!coachLoading && !slotsError && !weekSummary.length}}">本周暂无数据</view>
     </block>
   </block>
 <bottom-nav active="{{role === 'coach' ? 'booking' : 'home'}}" />

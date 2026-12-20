@@ -1,5 +1,6 @@
 const { requireLogin } = require('../../utils/guard')
 const trainingApi = require('../../services/trainingApi')
+const planSchedule = require('../../utils/planSchedule')
 const interaction = require('../../utils/interaction')
 const dialog = require('../../utils/dialog')
 const clone = value => JSON.parse(JSON.stringify(value))
@@ -7,13 +8,13 @@ const uid = prefix => prefix + Date.now().toString(36) + Math.random().toString(
 
 const PRESET_LIBRARY_IDS = new Set(['squat', 'rdl', 'hip_thrust', 'bench', 'core'].concat((trainingApi.EXERCISE_LIBRARY || []).map((item) => item.id)))
 const WEEKDAYS = [
-  { value: 1, label: '周一' },
-  { value: 2, label: '周二' },
-  { value: 3, label: '周三' },
-  { value: 4, label: '周四' },
-  { value: 5, label: '周五' },
-  { value: 6, label: '周六' },
-  { value: 7, label: '周日' }
+  { value: 1, label: '一' },
+  { value: 2, label: '二' },
+  { value: 3, label: '三' },
+  { value: 4, label: '四' },
+  { value: 5, label: '五' },
+  { value: 6, label: '六' },
+  { value: 7, label: '日' }
 ]
 const MONTH_DAYS = []
 for (let day = 1; day <= 31; day++) MONTH_DAYS.push(day)
@@ -180,6 +181,7 @@ Page({
     plan: null, draft: null, loading: true, error: '', saving: false, changed: false, conflict: false,
     title: '', goal: '', plannedDate: '', scheduleEnd: '', reason: '', exercises: [], missingNotesText: '', today: '',
     scheduleType: 'permanent', scheduleMode: 'permanent', repeatKind: 'weekly', weekdays: [], monthDays: [],
+    scheduleText: '永久',
     bases: ['总重量（含杆）', '单侧重量', '自重', '待确认'],
     library: trainingApi.EXERCISE_LIBRARY,
     frequent: [],
@@ -190,24 +192,132 @@ Page({
     repeatKindChips: [],
     weekChips: [],
     monthChips: [],
-    setActionWidthPx: 48
+    setActionWidthPx: 48,
+    leaveGuard: false,
+    isNew: false
   },
   onLoad(q) {
-    this.planId = q.id
+    this.planId = (q && q.id) || ''
+    this.isNew = !!(q && (q.new === '1' || q.new === 1) && !this.planId)
     this.viewOnly = !!(q && q.view === '1')
+    this._studentIdHint = (q && q.studentId) || ''
     const windowWidth = ((typeof wx.getSystemInfoSync === 'function' && wx.getSystemInfoSync()) || {}).windowWidth || 375
     this._setActionWidth = Math.round((96 / 750) * windowWidth)
-    this.setData({ sheetIndex: -1, reduced: interaction.reducedMotion(), dragIndex: -1, dragOffset: 0, saveError: '', viewOnly: this.viewOnly, setActionWidthPx: this._setActionWidth })
+    this.setData({ sheetIndex: -1, reduced: interaction.reducedMotion(), dragIndex: -1, dragOffset: 0, saveError: '', viewOnly: this.viewOnly, setActionWidthPx: this._setActionWidth, isNew: this.isNew })
     if (this.viewOnly && typeof wx.setNavigationBarTitle === 'function') wx.setNavigationBarTitle({ title: '训练计划' })
+    if (this.isNew && typeof wx.setNavigationBarTitle === 'function') wx.setNavigationBarTitle({ title: '新建训练计划' })
   },
-  onShow() { if (requireLogin(this) && !this.loaded) this.reload() },
+  onShow() {
+    if (!requireLogin(this) || this.loaded) return
+    if (this.isNew) this.startNewPlan()
+    else this.reload()
+  },
   onHide() { this.cache() },
   onUnload() { this.cache() },
+  startNewPlan() {
+    const app = getApp()
+    const role = app.globalData.role
+    const user = app.globalData.session.user
+    const studentId = role === 'coach' ? (this._studentIdHint || app.globalData.activeSubjectId || '') : user.userId
+    const title = role === 'coach' ? '训练计划' : '我的训练计划'
+    this.loaded = true
+    this.applyPlan({
+      plan_id: '',
+      student_id: studentId,
+      author_role: role === 'coach' ? 'coach' : 'student',
+      can_edit: true,
+      published: null,
+      current_published_revision: null,
+      latest_draft: {
+        version: 1,
+        revision: 1,
+        title,
+        exercises: [],
+        schedule_type: 'permanent',
+        scheduleType: 'permanent',
+        weekdays: [],
+        month_days: []
+      }
+    })
+    this.setData({ loading: false, isNew: true, changed: false })
+    this.syncLeaveGuard()
+  },
+  needsLeavePrompt() {
+    if (this.viewOnly || this._allowLeave) return false
+    if (this.isNew && !this.planId) return true
+    return !!(this.data.changed && this.data.draft && this.data.plan && this.data.plan.can_edit)
+  },
+  syncLeaveGuard() {
+    const leaveGuard = this.needsLeavePrompt()
+    if (this.data.leaveGuard !== leaveGuard) this.setData({ leaveGuard })
+  },
+  onBeforeLeave() {
+    if (this._allowLeave || this._leavePrompting) return
+    this.setData({ leaveGuard: false })
+    this.promptLeave()
+  },
+  promptLeave() {
+    if (this._leavePrompting) return
+    this._leavePrompting = true
+    dialog.actionSheet({
+      title: '计划还没有保存',
+      content: '可以先存成草稿、直接发布，或放弃这次编辑。',
+      itemList: ['保存草稿', '发布计划', '直接返回']
+    }).then((res) => {
+      this._leavePrompting = false
+      if (!res || res.tapIndex < 0) {
+        this.syncLeaveGuard()
+        return
+      }
+      if (res.tapIndex === 0) {
+        return this.save(false).then(() => {
+          if (!this.data.changed && this.planId) this.leaveNow()
+          else this.syncLeaveGuard()
+        })
+      }
+      if (res.tapIndex === 1) {
+        return this.save(true).then(() => {
+          if (this.data.plan && this.data.plan.published && !this.data.draft) this.leaveNow()
+          else this.syncLeaveGuard()
+        })
+      }
+      this.discardAndLeave()
+    }).catch(() => {
+      this._leavePrompting = false
+      this.syncLeaveGuard()
+    })
+  },
+  discardAndLeave() {
+    this._allowLeave = true
+    this.setData({ changed: false, leaveGuard: false })
+    try { this.clearCache() } catch (_) {}
+    const createdId = this._createdUnsaved ? this.planId : ''
+    const finish = () => this.leaveNow()
+    if (createdId && typeof trainingApi.deletePlan === 'function') {
+      return trainingApi.deletePlan(getApp(), createdId).then(() => {
+        this.planId = ''
+        this._createdUnsaved = false
+        finish()
+      }).catch(() => finish())
+    }
+    finish()
+  },
+  leaveNow() {
+    this._allowLeave = true
+    const back = () => {
+      if (typeof wx.navigateBack === 'function') wx.navigateBack({ fail() {} })
+    }
+    this.setData({ leaveGuard: false })
+    if (typeof setTimeout === 'function') setTimeout(back, 16)
+    else back()
+  },
   cacheKey() {
     const app = getApp(), user = app.globalData.session.user
-    return [user.userId, app.globalData.role, this.data.plan.student_id, 'plan', this.planId].join(':')
+    const studentId = (this.data.plan && this.data.plan.student_id) || ''
+    return [user.userId, app.globalData.role, studentId, 'plan', this.planId || 'new'].join(':')
   },
   cache() {
+    if (this.isNew && !this.planId) return
     if (!this.data.plan || !this.data.changed || !getApp().globalData.session) return
     if (this._owner && this._owner !== getApp().globalData.session.user.userId + ':' + getApp().globalData.role) return
     const app = getApp(), drafts = app.globalData.drafts || {}
@@ -237,11 +347,11 @@ Page({
     return {
       title: this.data.title,
       goal: this.data.goal || '',
-      plannedDate: null,
-      scheduleEnd: null,
-      scheduleType: 'permanent',
-      weekdays: [],
-      monthDays: [],
+      plannedDate: this.data.plannedDate || null,
+      scheduleEnd: this.data.scheduleEnd || null,
+      scheduleType: this.data.scheduleType || 'permanent',
+      weekdays: (this.data.weekdays || []).slice(),
+      monthDays: (this.data.monthDays || []).slice(),
       reason: this.data.reason || '',
       exercises,
       version: this.data.draft ? this.data.draft.version : this.data.plan.current_published_revision,
@@ -250,7 +360,9 @@ Page({
   },
   scheduleView(content) {
     const schedule = scheduleFromContent(content || {})
-    return Object.assign({}, schedule, scheduleChips(schedule))
+    return Object.assign({}, schedule, scheduleChips(schedule), {
+      scheduleText: planSchedule.scheduleLabel(content || {})
+    })
   },
   titleView(title, titleCustom) {
     return titleChipState(title, this._titlePresets || this.data.titlePresets || [], titleCustom)
@@ -286,6 +398,7 @@ Page({
     }, this.scheduleView(content), this.titleView(title)))
     this.loadTitles()
     this.loadFrequent()
+    this.syncLeaveGuard()
   },
   loadTitles() {
     const studentId = this.data.plan && this.data.plan.student_id
@@ -338,9 +451,11 @@ Page({
       weekdays: next.weekdays != null ? next.weekdays : this.data.weekdays,
       monthDays: next.monthDays != null ? next.monthDays : this.data.monthDays
     }
-    Object.assign(next, scheduleChips(schedule))
+    Object.assign(next, scheduleChips(schedule), {
+      scheduleText: planSchedule.scheduleLabel(schedule)
+    })
     this.setData(Object.assign({ changed: true, saveError: '' }, next)); this.cache()
-    if (typeof wx.enableAlertBeforeUnload === 'function') wx.enableAlertBeforeUnload({ message: '训练计划有未保存修改，已暂存在本机。', fail() {} })
+    this.syncLeaveGuard()
   },
   onPickTitle(e) {
     const label = e.currentTarget.dataset.label
@@ -624,17 +739,39 @@ Page({
     }))
     return payload
   },
+  ensureServerPlan(payload) {
+    if (this.planId) return Promise.resolve()
+    const app = getApp()
+    const body = { title: (payload && payload.title) || this.data.title }
+    if (this.data.plan && this.data.plan.author_role === 'coach') body.studentId = this.data.plan.student_id
+    return trainingApi.createManualPlan(app, body).then((res) => {
+      this.planId = res.data.plan_id
+      this.isNew = false
+      this._createdUnsaved = true
+      this.setData({
+        isNew: false,
+        plan: Object.assign({}, this.data.plan, res.data, { can_edit: true }),
+        draft: res.data.latest_draft
+      })
+      return res.data
+    })
+  },
   save(publish) {
     if (!this.editable()) return Promise.resolve()
     let payload
     try { payload = this.normalized() } catch (err) { getApp().toast(err.message); return Promise.resolve() }
     this.setData({ saving: true, saveError: '', sheetIndex: -1 })
-    return trainingApi.updatePlanDraft(getApp(), this.planId, payload).then(res => {
+    return this.ensureServerPlan(payload).then(() => {
+      if (this.data.draft && this.data.draft.revision != null) payload.base_revision = this.data.draft.revision
+      if (this.data.draft && this.data.draft.version != null) payload.version = this.data.draft.version
+      return trainingApi.updatePlanDraft(getApp(), this.planId, payload)
+    }).then(res => {
       const saved = res.data
+      this._createdUnsaved = false
       this.applyPlan(saved); this.clearCache()
       if (typeof wx.disableAlertBeforeUnload === 'function') wx.disableAlertBeforeUnload({ fail() {} })
-      if (!publish) { getApp().toast('草稿已保存'); return }
-      return trainingApi.publishPlan(getApp(), this.planId, { version: saved.latest_draft.version, baseRevision: saved.latest_draft.revision, reviewConfirmation: true }).then(result => { this.applyPlan(result.data); getApp().toast('计划已发布') })
+      if (!publish) { getApp().toast('草稿已保存'); this.syncLeaveGuard(); return }
+      return trainingApi.publishPlan(getApp(), this.planId, { version: saved.latest_draft.version, baseRevision: saved.latest_draft.revision, reviewConfirmation: true }).then(result => { this.applyPlan(result.data); getApp().toast('计划已发布'); this.syncLeaveGuard() })
     }).catch(err => {
       if (err.code === 'REVISION_CONFLICT') this.setData({ conflict: true })
       this.setData({ saveError: err.message || '保存失败，编辑内容仍保留，请重试' })

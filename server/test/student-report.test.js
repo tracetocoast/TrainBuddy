@@ -10,13 +10,11 @@ test('idle workout keeps plans and a fixed add button without embedding report h
  const wxml=fs.readFileSync(path.join(root,'pages/workout/index.wxml'),'utf8')
  const idle=wxml.split('<block wx:else>')[0]
  assert.equal(idle.includes('report-history'), false)
+ assert.ok(!fs.existsSync(path.join(root,'components/report-history')))
  assert.ok(idle.includes('我的训练计划'))
  assert.ok(idle.includes('class="plan-add"'))
  const wxss=fs.readFileSync(path.join(root,'pages/workout/index.wxss'),'utf8')
  assert.match(wxss,/\.plan-add-wrap\s*\{[^}]*position:\s*fixed/)
- const histWxml=fs.readFileSync(path.join(root,'components/report-history/index.wxml'),'utf8')
- assert.match(histWxml,/canToggle/)
- assert.match(histWxml,/收起历史/)
 })
 test('history preview hides the featured coach report and collapses extra rows',()=>{
  const items=[
@@ -33,17 +31,4 @@ test('history preview hides the featured coach report and collapses extra rows',
  assert.equal(expanded.visible.length,6)
  assert.equal(expanded.hiddenCount,0)
  assert.equal(expanded.canToggle,true)
-})
-test('report history toggle expands from the same loaded list',()=>{
- let definition
- const items=[{id:'coach',coachReport:true},{id:'a',coachReport:false},{id:'b',coachReport:false},{id:'c',coachReport:false},{id:'d',coachReport:false},{id:'e',coachReport:false},{id:'f',coachReport:false}]
- vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../../miniprogram/components/report-history/index.js'),'utf8'),{Component:(c)=>{definition=c},require:(id)=>id.includes('trainingApi')?{listSessions:()=>Promise.resolve({data:[]})}:{history:()=>items,splitHistory}})
- const c=Object.assign({data:Object.assign({},definition.data),properties:{section:'history'},setData(v){Object.assign(this.data,v)}},definition.methods)
- c.setData(Object.assign({expanded:false},splitHistory(items,false)))
- c.onToggle()
- assert.equal(c.data.expanded,true)
- assert.equal(c.data.visible.length,6)
- c.onToggle()
- assert.equal(c.data.expanded,false)
- assert.equal(c.data.visible.length,5)
 })

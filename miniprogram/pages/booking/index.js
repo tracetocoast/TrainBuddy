@@ -159,6 +159,51 @@ function presentSlot(slot, selected) {
   })
 }
 
+/** 自然周：周一为一周起点 */
+function mondayOf(dateKey) {
+  const wd = time.toShanghaiParts(time.shanghaiLocalToMs(dateKey, '12:00')).weekday
+  return time.addDays(dateKey, -((wd + 6) % 7))
+}
+
+function weekRangeLabel(mondayKey) {
+  const start = time.formatDateLabel(mondayKey)
+  const end = time.formatDateLabel(time.addDays(mondayKey, 6))
+  return (
+    start.month +
+    '月' +
+    Number(start.day) +
+    '日 – ' +
+    end.month +
+    '月' +
+    Number(end.day) +
+    '日'
+  )
+}
+
+function coachDayHeading(dateKey, bookings) {
+  const lab = time.formatDateLabel(dateKey)
+  const list = bookings || []
+  const pending = list.filter((b) => b.status === 'pending').length
+  let text =
+    lab.month + '月' + Number(lab.day) + '日 · ' + lab.weekday + ' · 共 ' + list.length + ' 节'
+  if (pending) text += ' · ' + pending + ' 待确认'
+  return text
+}
+
+function presentWeekLesson(row) {
+  const presented = presentBookingRow(row)
+  return {
+    booking_id: row.booking_id,
+    startLabel: row.startLabel,
+    endLabel: row.endLabel,
+    student_name: row.student_name || '学员',
+    course_name: row.course_name || '',
+    statusLabel: presented.statusLabel,
+    statusPillClass: presented.statusPillClass,
+    isPending: row.status === 'pending'
+  }
+}
+
 Page({
   data: {
     role: 'student',
@@ -181,8 +226,11 @@ Page({
     changeList: [],
     pendingCount: 0,
     coachDayBookings: [],
+    coachDayHeading: '',
     openSlotsPreview: [],
     weekSummary: [],
+    weekAnchor: '',
+    weekRangeLabel: '',
     selectedDateLabel: '',
     pickMode: '',
     selectedDates: null,
@@ -217,15 +265,16 @@ Page({
   },
   onUnload() { this._refreshGeneration = (this._refreshGeneration || 0) + 1 },
 
-  enrichDates(dateList, selectedDate, today, dayMeta) {
+  enrichDates(dateList, selectedDate, today, dayMeta, options) {
     const meta = dayMeta || {}
+    const coachMode = !!(options && options.coachMode)
     return (dateList || []).map((item) => {
       const m = meta[item.dateKey] || {}
       const isToday = item.dateKey === today
       const isSelected = item.dateKey === selectedDate
       let availClass = ''
       let availMark = ''
-      if (m.loaded) {
+      if (!coachMode && m.loaded) {
         if (m.hasOpen) {
           availClass = 'is-open'
           availMark = '可约'
@@ -244,6 +293,10 @@ Page({
     })
   },
 
+  coachDateOptions() {
+    return { coachMode: this.data.role === 'coach' || getApp().globalData.role === 'coach' }
+  },
+
   initDates() {
     const today = time.todayKey()
     const keys = time.listDateKeys(today, SCHEDULE_CONFIG.openDaysAhead)
@@ -260,14 +313,17 @@ Page({
       this.data.pickMode,
       Array.isArray(selectedDates) ? selectedDates : []
     )
+    const weekAnchor = mondayOf(selectedDate)
     this.setData(Object.assign({
       todayKey: today,
-      dateList: this.enrichDates(raw, selectedDate, today, this._dayMeta),
+      dateList: this.enrichDates(raw, selectedDate, today, this._dayMeta, this.coachDateOptions()),
       selectedDate,
       selectedDates,
       selectedDateLabel: lab.month + '/' + Number(lab.day) + ' · ' + lab.weekday,
       monthTitle: lab.year + ' 年 ' + lab.month + ' 月',
-      openDays: SCHEDULE_CONFIG.openDaysAhead
+      openDays: SCHEDULE_CONFIG.openDaysAhead,
+      weekAnchor,
+      weekRangeLabel: weekRangeLabel(weekAnchor)
     }, calendar))
   },
 
@@ -277,7 +333,13 @@ Page({
     this._dayMeta = this._dayMeta || {}
     this._dayMeta[key] = { loaded: true, hasOpen: !!hasOpen }
     this.setData({
-      dateList: this.enrichDates(this.data.dateList, key, this.data.todayKey || time.todayKey(), this._dayMeta)
+      dateList: this.enrichDates(
+        this.data.dateList,
+        key,
+        this.data.todayKey || time.todayKey(),
+        this._dayMeta,
+        this.coachDateOptions()
+      )
     })
   },
 
@@ -467,12 +529,16 @@ Page({
       const openCount = (slotsRes.data.slots || []).filter((s) => s.status === 'open').length
       this.markSelectedDayMeta(openCount > 0)
 
+      const weekAnchor = this.data.weekAnchor || mondayOf(this.data.selectedDate)
       this.setData({
         pendingList,
         changeList,
         pendingCount: pendingList.length + changeList.length,
         coachDayBookings,
+        coachDayHeading: coachDayHeading(this.data.selectedDate, coachDayBookings),
         openSlotsPreview,
+        weekAnchor,
+        weekRangeLabel: weekRangeLabel(weekAnchor),
         coachLoading: false
       })
       return this.buildWeekSummary(coachId, generation)
@@ -483,34 +549,45 @@ Page({
 
   buildWeekSummary(coachId, generation) {
     const app = getApp()
-    const start = this.data.selectedDate
     const today = this.data.todayKey || time.todayKey()
-    // 以选中日所在周：简化为选中日起 7 天
-    const keys = time.listDateKeys(start, 7)
+    const selected = this.data.selectedDate || today
+    const weekAnchor = this.data.weekAnchor || mondayOf(selected)
+    const keys = time.listDateKeys(weekAnchor, 7)
     return Promise.all(
       keys.map((k) =>
         bookingApi.listBookings(app, { coachId, dateKey: k }).then((res) => {
           const rows = res.data || []
-          const active = rows.filter((b) => {
-            const s = b.status
-            return s === 'pending' || s === 'confirmed' || s === 'in_progress'
-          })
-          const pending = rows.filter((b) => b.status === 'pending').length
+          const active = rows
+            .filter((b) => {
+              const s = b.status
+              return s === 'pending' || s === 'confirmed' || s === 'in_progress'
+            })
+            .slice()
+            .sort((a, b) => Number(a.startAt) - Number(b.startAt))
+          const pending = active.filter((b) => b.status === 'pending').length
           const lab = time.formatDateLabel(k)
           return {
             dateKey: k,
             weekday: lab.weekday,
-            day: lab.day,
+            weekdayShort: String(lab.weekday || '').replace(/^周/, ''),
+            day: String(Number(lab.day)),
             count: active.length,
             pendingCount: pending,
             isToday: k === today,
-            isSelected: k === this.data.selectedDate,
-            hint: pending ? pending + ' 待确认' : active.length ? active.length + ' 节' : '空'
+            isSelected: k === selected,
+            isEmpty: !active.length,
+            lessons: active.map(presentWeekLesson)
           }
         })
       )
     ).then((weekSummary) => {
-      if (generation === this._refreshGeneration) this.setData({ weekSummary })
+      if (generation === this._refreshGeneration) {
+        this.setData({
+          weekSummary,
+          weekAnchor,
+          weekRangeLabel: weekRangeLabel(weekAnchor)
+        })
+      }
     })
   },
 
@@ -753,9 +830,13 @@ Page({
   onPickDate(e) {
     if (this._bookingBusy || this._bookingModal || this.data.actionState === 'error') return
     const key = e.detail.value || e.currentTarget.dataset.key
-    if (!this.data.dateList.some(item => item.dateKey === key)) return
+    if (!key || !time.parseDateKey(key)) return
+    const inStrip = this.data.dateList.some((item) => item.dateKey === key)
+    const coach = this.data.role === 'coach' || getApp().globalData.role === 'coach'
+    if (!inStrip && !coach) return
     const lab = time.formatDateLabel(key)
     const today = this.data.todayKey || time.todayKey()
+    const weekAnchor = mondayOf(key)
     this.setData({
       selectedDate: key,
       selectedDateLabel: lab.month + '/' + Number(lab.day) + ' · ' + lab.weekday,
@@ -768,7 +849,9 @@ Page({
       actionState: 'idle',
       bookingError: '',
       monthTitle: lab.year + ' 年 ' + lab.month + ' 月',
-      dateList: this.enrichDates(this.data.dateList, key, today, this._dayMeta)
+      weekAnchor,
+      weekRangeLabel: weekRangeLabel(weekAnchor),
+      dateList: this.enrichDates(this.data.dateList, key, today, this._dayMeta, this.coachDateOptions())
     })
     this.refresh()
   },
@@ -776,8 +859,37 @@ Page({
   onPickWeekDay(e) {
     const key = e.currentTarget.dataset.key
     if (!key) return
-    this.onPickDate({ currentTarget: { dataset: { key } }, detail: {} })
     this.setData({ coachTab: 'day' })
+    this.onPickDate({ currentTarget: { dataset: { key } }, detail: {} })
+  },
+
+  onShiftCoachWeek(e) {
+    const dir = Number(e.currentTarget.dataset.dir) || 0
+    if (!dir) return
+    const today = this.data.todayKey || time.todayKey()
+    const currentAnchor = this.data.weekAnchor || mondayOf(this.data.selectedDate || today)
+    const weekAnchor = time.addDays(currentAnchor, dir * 7)
+    const keys = time.listDateKeys(weekAnchor, 7)
+    let selectedDate = this.data.selectedDate
+    if (keys.indexOf(selectedDate) === -1) {
+      selectedDate = keys.indexOf(today) !== -1 ? today : weekAnchor
+    }
+    const lab = time.formatDateLabel(selectedDate)
+    this.setData({
+      weekAnchor,
+      weekRangeLabel: weekRangeLabel(weekAnchor),
+      selectedDate,
+      selectedDateLabel: lab.month + '/' + Number(lab.day) + ' · ' + lab.weekday,
+      monthTitle: lab.year + ' 年 ' + lab.month + ' 月',
+      dateList: this.enrichDates(
+        this.data.dateList,
+        selectedDate,
+        today,
+        this._dayMeta,
+        this.coachDateOptions()
+      )
+    })
+    this.refresh()
   },
 
   onTimePick(e) {

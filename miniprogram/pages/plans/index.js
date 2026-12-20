@@ -22,7 +22,11 @@ function decoratePlans(list, filterKey) {
     .map((item) => Object.assign({}, item, {
       offset: 0,
       swiping: false,
-      scheduleText: item.published ? planSchedule.scheduleLabel(item.published) : '尚未发布'
+      scheduleText: item.published
+        ? planSchedule.scheduleLabel(item.published)
+        : item.latest_draft
+          ? planSchedule.scheduleLabel(item.latest_draft)
+          : '尚未发布'
     }))
 }
 
@@ -186,14 +190,10 @@ Page({
 
   onCreatePlan() {
     if (this._creating || !this.data.canCreate) return
-    this._creating = true
-    this.setData({ creating: true })
-    const app = getApp()
-    const payload = this.data.isCoach ? { studentId: this.data.studentId, title: '训练计划' } : { title: '我的训练计划' }
-    trainingApi.createManualPlan(app, payload)
-      .then((res) => wx.navigateTo({ url: '/pages/plan-edit/index?id=' + res.data.plan_id }))
-      .catch((err) => app.toast((err && err.message) || '创建失败'))
-      .then(() => { this._creating = false; this.setData({ creating: false }) })
+    const query = this.data.isCoach
+      ? 'new=1&studentId=' + encodeURIComponent(this.data.studentId || '')
+      : 'new=1'
+    wx.navigateTo({ url: '/pages/plan-edit/index?' + query })
   },
 
   goView(e) {

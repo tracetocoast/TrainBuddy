@@ -25,6 +25,10 @@
   </view>
 
   <view wx:else class="ui-dialog-sheet" catchtap="swallow">
+    <view class="ui-dialog-sheet-head" wx:if="{{title || content}}">
+      <view class="ui-dialog-title" wx:if="{{title}}">{{title}}</view>
+      <view class="ui-dialog-body" wx:if="{{content}}">{{content}}</view>
+    </view>
     <view
       wx:for="{{itemList}}"
       wx:key="*this"

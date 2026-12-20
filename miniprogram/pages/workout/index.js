@@ -777,7 +777,6 @@ Page({
   },
   goPlans() { wx.navigateTo({ url: '/pages/plans/index' }) },
   goExercises() { wx.navigateTo({ url: '/pages/exercises/index' }) },
-  goDiary() { wx.navigateTo({ url: '/pages/diary/index' }) },
 
   onHubTab(e) {
     const tab = e.currentTarget.dataset.tab === 'diary' ? 'diary' : 'train'

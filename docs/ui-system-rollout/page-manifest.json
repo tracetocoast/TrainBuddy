@@ -11,7 +11,6 @@
     "shared_theme": true,
     "components": {
       "bottom-nav": "/components/bottom-nav/index",
-      "role-switcher": "/components/role-switcher/index",
       "brand-logo": "/components/brand-logo/index",
       "friend-window": "/components/friend-window/index"
     }
@@ -20,10 +19,8 @@
     "page": "pages/booking/index",
     "shared_theme": true,
     "components": {
-      "training-picker": "/components/training-picker/index",
       "booking-action-button": "/components/booking-action-button/index",
       "bottom-nav": "/components/bottom-nav/index",
-      "role-switcher": "/components/role-switcher/index",
       "brand-logo": "/components/brand-logo/index"
     }
   },
@@ -43,7 +40,6 @@
     "components": {
       "training-number-control": "/components/training-number-control/index",
       "bottom-nav": "/components/bottom-nav/index",
-      "role-switcher": "/components/role-switcher/index",
       "brand-logo": "/components/brand-logo/index"
     }
   },
@@ -81,7 +77,6 @@
     "shared_theme": true,
     "components": {
       "bottom-nav": "/components/bottom-nav/index",
-      "role-switcher": "/components/role-switcher/index",
       "brand-logo": "/components/brand-logo/index"
     }
   },
@@ -90,7 +85,6 @@
     "shared_theme": true,
     "components": {
       "bottom-nav": "/components/bottom-nav/index",
-      "role-switcher": "/components/role-switcher/index",
       "brand-logo": "/components/brand-logo/index"
     }
   },
@@ -114,7 +108,6 @@
     "shared_theme": true,
     "components": {
       "bottom-nav": "/components/bottom-nav/index",
-      "role-switcher": "/components/role-switcher/index",
       "brand-logo": "/components/brand-logo/index"
     }
   },
@@ -123,7 +116,6 @@
     "shared_theme": true,
     "components": {
       "bottom-nav": "/components/bottom-nav/index",
-      "role-switcher": "/components/role-switcher/index",
       "brand-logo": "/components/brand-logo/index"
     }
   },
@@ -135,9 +127,7 @@
   {
     "page": "pages/profile/index",
     "shared_theme": true,
-    "components": {
-      "role-switcher": "/components/role-switcher/index"
-    }
+    "components": {}
   },
   {
     "page": "pages/bind/index",

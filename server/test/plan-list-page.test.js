@@ -29,6 +29,7 @@ function setupPlansPage() {
       if (id.includes('guard')) return { requireLogin: () => true }
       if (id.includes('trainingApi')) return {}
       if (id.includes('planSchedule')) return { scheduleLabel: () => '' }
+      if (id.includes('dialog')) return { confirm: () => Promise.resolve({ confirm: false }), alert: () => Promise.resolve({ confirm: true }) }
       throw new Error(id)
     }
   })
@@ -50,17 +51,16 @@ function touch(x, y, dataset) {
 
 test('plan cards do not catch vertical touchmove in JS, only lock scroll on horizontal axis via wxs', () => {
   const wxml = fs.readFileSync(path.join(root, 'pages/plans/index.wxml'), 'utf8')
-  const wxs = fs.readFileSync(path.join(root, 'utils/swipe-axis.wxs'), 'utf8')
   assert.equal(wxml.includes('catchtouchmove="onSwipeMove"'), false)
   assert.equal(wxml.includes('bindtouchmove="onSwipeMove"'), false)
   assert.equal(wxml.includes('data-move-method="onSwipeMove"'), true)
   assert.equal(wxml.includes('data-snap-method="onSwipeSnap"'), true)
-  assert.equal(wxml.includes('swipe-axis.wxs'), true)
+  assert.equal(wxml.includes('module="swipeAxis"') || wxml.includes('swipe-axis.wxs'), true)
   assert.equal(wxml.includes('catchtouchmove="{{swipeAxis.move}}"'), false)
   assert.equal(wxml.includes('bindtouchmove="{{swipeAxis.move}}"'), true)
-  assert.match(wxs, /callMethod\(method/)
-  assert.match(wxs, /setStyle/)
-  assert.match(wxs, /return false/)
+  assert.match(wxml, /callMethod\(method/)
+  assert.match(wxml, /setStyle/)
+  assert.match(wxml, /return false/)
 })
 
 test('plan editor set rows reuse the same vertical-scroll-safe swipe binding', () => {
@@ -101,6 +101,15 @@ test('plan list drops the default-leg template, keeps start on the right, and ed
   assert.equal(wxml.includes('class="plan-cta"'), true)
   assert.equal(wxml.includes('catchtap="goStart"'), true)
   assert.equal(wxml.includes('bindtap="goView"'), true)
+  assert.equal(wxml.includes('plan-card-row'), true)
+  assert.equal(wxml.includes('生效时间'), true)
+})
+
+test('creating a plan opens a local editor and does not post a draft yet', () => {
+  const { page, urls } = setupPlansPage()
+  page.setData({ canCreate: true, isCoach: false })
+  page.onCreatePlan()
+  assert.equal(urls[0], '/pages/plan-edit/index?new=1')
 })
 
 test('tapping a plan opens read-only details; swipe edit stays writable', () => {

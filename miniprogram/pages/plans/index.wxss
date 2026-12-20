@@ -90,16 +90,34 @@
   margin-top: 0;
 }
 
+.plan-card-row {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.plan-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.plan-schedule {
+  margin-top: 8rpx;
+}
+
 .plan-cta {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
-  margin-top: 16rpx;
+  flex-shrink: 0;
+  margin: 0;
 }
 
 .plan-start {
   width: auto !important;
   min-width: 160rpx;
   padding: 14rpx 36rpx;
+  margin: 0 !important;
 }
 
 .trash-btn {

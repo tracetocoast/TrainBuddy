@@ -162,15 +162,20 @@ module.exports.end = end
 </view>
 
 <template name="planBody">
-  <view class="card-title">
-    {{item.published ? item.published.title : (item.latest_draft && item.latest_draft.title) || '未命名计划'}}
-  </view>
-  <view class="sub">{{item.author_role === 'coach' ? '教练制定' : '个人模板'}}</view>
-  <view class="tag-row">
-    <text class="tag" wx:if="{{item.published}}">已发布 v{{item.published.version}}</text>
-    <text class="tag" wx:if="{{item.latest_draft}}">草稿 v{{item.latest_draft.version}}</text>
-  </view>
-  <view class="plan-cta" wx:if="{{item.published && isStudent}}">
-    <button class="primary plan-start" data-id="{{item.plan_id}}" catchtap="goStart">开练</button>
+  <view class="plan-card-row">
+    <view class="plan-copy">
+      <view class="card-title">
+        {{item.published ? item.published.title : (item.latest_draft && item.latest_draft.title) || '未命名计划'}}
+      </view>
+      <view class="sub">{{item.author_role === 'coach' ? '教练制定' : '个人模板'}}</view>
+      <view class="sub plan-schedule">生效时间 · {{item.scheduleText}}</view>
+      <view class="tag-row">
+        <text class="tag" wx:if="{{item.published}}">已发布 v{{item.published.version}}</text>
+        <text class="tag" wx:if="{{item.latest_draft}}">草稿 v{{item.latest_draft.version}}</text>
+      </view>
+    </view>
+    <view class="plan-cta" wx:if="{{item.published && isStudent}}">
+      <button class="primary plan-start" data-id="{{item.plan_id}}" catchtap="goStart">开练</button>
+    </view>
   </view>
 </template>
