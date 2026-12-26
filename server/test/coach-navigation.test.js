@@ -27,7 +27,8 @@ test('each role exposes exactly its three task-oriented primary tabs and profile
   if(role==='coach')assert.ok(items.some(x=>x.key==='students'))
  }
  const home=fs.readFileSync(path.join(root,'pages/home/index.wxml'),'utf8')
- assert.ok(home.includes('bindtap="goRecord"'))
+ assert.ok(home.includes('bindtap="goCourseRecord"'))
+ assert.ok(!home.includes('记录训练'))
  assert.ok(home.includes('bindtap="goProfile"'))
 })
 test('student selected nav uses brand gold and coach uses bronze',()=>{
@@ -69,6 +70,8 @@ test('native window colors follow the current skin',()=>{
   const theme=require('../../miniprogram/utils/theme')
   assert.equal(theme.colors('light').winBg,'#ffffff')
   assert.equal(theme.colors('dark').winBg,'#090909')
+  assert.equal(theme.colors('rose').winBg,'#fffafa')
+  assert.equal(theme.colors('rose').skinClass,'skin-rose')
   const prev=global.wx
   const calls=[]
   global.wx={

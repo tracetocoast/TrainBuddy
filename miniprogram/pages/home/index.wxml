@@ -32,17 +32,6 @@
   </view>
 
   <block wx:if="{{role === 'coach' && canSwitchCoach}}">
-    <view class="workbench-entry">
-      <button class="record-launch" bindtap="goRecord" aria-label="记录训练，先选择学员，再开始语音或文字录入">
-        <view class="record-launch-icon"><ui-icon name="mic" tone="white" size="52"/></view>
-        <view class="record-launch-copy">
-          <text class="record-launch-title">记录训练</text>
-          <text class="record-launch-hint">选定学员 · 语音或文字录入</text>
-        </view>
-        <ui-icon name="chevron" tone="white" size="32"/>
-      </button>
-    </view>
-
     <view class="task-overview">
       <button class="task-chip" bindtap="goBooking">
         <text class="task-chip-value">{{todayCourseCount}}</text>
@@ -55,6 +44,20 @@
       <button class="task-chip" bindtap="goBooking">
         <text class="task-chip-value">{{todayDoneCourseCount}}</text>
         <text class="task-chip-label">今日已完成</text>
+      </button>
+    </view>
+    <view class="task-overview student-overview">
+      <button class="task-chip {{followupCount ? 'task-chip-warn' : ''}}" bindtap="goStudents">
+        <text class="task-chip-value">{{followupCount}}</text>
+        <text class="task-chip-label">今日待跟进</text>
+      </button>
+      <button class="task-chip {{inactiveCount ? 'task-chip-risk' : ''}}" bindtap="goStudents">
+        <text class="task-chip-value">{{inactiveCount}}</text>
+        <text class="task-chip-label">超一周未上课</text>
+      </button>
+      <button class="task-chip" bindtap="goStudents">
+        <text class="task-chip-value">{{newStudentCount}}</text>
+        <text class="task-chip-label">本月新增学员</text>
       </button>
     </view>
 
@@ -73,9 +76,25 @@
       </button>
       <button class="secondary course-record" data-id="{{item.booking_id}}" bindtap="goCourseRecord">记录</button>
     </view>
-    <view class="quiet-empty" wx:if="{{!todayCourses.length && !loading && !bookingError && !syncError}}">今天暂无课程，仍可为已绑定学员记录训练。</view>
+    <view class="quiet-empty" wx:if="{{!todayCourses.length && !loading && !bookingError && !syncError}}">今天暂无课程。从学员页进入后，可查看当天训练并写课后点评。</view>
 
-    <view class="head"><view class="head-title">辅助工具</view></view>
+    <view class="head"><view class="head-title">学员状态概览</view><button class="link" bindtap="goStudents">查看更多 ›</button></view>
+    <view class="ui-state ui-state-error" wx:if="{{studentOverviewError}}">{{studentOverviewError}}<button class="link" bindtap="refreshPage">重新加载</button></view>
+    <button class="student-status" wx:for="{{studentCards}}" wx:key="studentId" data-id="{{item.studentId}}" data-student="{{item.name}}" bindtap="goStudentProfile">
+      <view class="student-avatar tone-{{item.tone}}">{{item.avatar}}</view>
+      <view class="student-status-main">
+        <view class="student-status-name">
+          <text>{{item.name}}</text>
+          <text class="student-tag tone-{{item.tone}}">{{item.tag}}</text>
+        </view>
+        <view class="student-status-meta">{{item.meta}}</view>
+        <view class="student-track"><view class="student-fill tone-{{item.tone}}" style="width: {{item.weekBar}}%;"></view></view>
+        <view class="student-status-week">本周训练 {{item.weekCount}} 次</view>
+      </view>
+    </button>
+    <view class="quiet-empty" wx:if="{{!studentCards.length && !loading && !studentOverviewError}}">还没有绑定学员。邀请学员后，这里会显示训练状态。</view>
+
+    <view class="head"><view class="head-title">快捷入口</view></view>
     <view class="aux-tools">
       <button bindtap="goPosture"><ui-icon name="body" size="36"/><text>体态评估</text><ui-icon name="chevron" size="26"/></button>
       <button bindtap="goInvite"><ui-icon name="invite" size="36"/><text>邀请学员</text><ui-icon name="chevron" size="26"/></button>

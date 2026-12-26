@@ -34,9 +34,10 @@
 .role-entry { width:100%; margin-top:24rpx; min-height:88rpx; }
 
 .skin-switch { position:relative; display:flex; flex-shrink:0; padding:6rpx; background:var(--surface-raised); border-radius:999rpx; }
-.skin-thumb { position:absolute; top:6rpx; bottom:6rpx; left:6rpx; width:calc(50% - 6rpx); background:var(--accent); border-radius:999rpx; transition:transform 260ms var(--ease-spring); }
+.skin-thumb { position:absolute; top:6rpx; bottom:6rpx; left:6rpx; width:calc((100% - 12rpx) / 3); background:var(--accent); border-radius:999rpx; transition:transform 260ms var(--ease-spring); }
 .skin-switch-dark .skin-thumb { transform:translateX(100%); }
-.skin-option { position:relative; z-index:1; min-height:0; margin:0; padding:10rpx 18rpx; border-radius:999rpx; font-size:24rpx; font-weight:600; color:var(--muted); line-height:1.4; background:transparent; transition:color 220ms ease; }
+.skin-switch-rose .skin-thumb { transform:translateX(200%); }
+.skin-option { position:relative; z-index:1; flex:1; min-height:0; margin:0; padding:10rpx 12rpx; border-radius:999rpx; font-size:24rpx; font-weight:600; color:var(--muted); line-height:1.4; background:transparent; transition:color 220ms ease; }
 .skin-option-on { color:var(--on-accent); }
 
 .motion-row {

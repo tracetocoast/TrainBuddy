@@ -179,6 +179,9 @@
   transform: translateX(-42%);
   animation: companion-ground 2.8s ease-in-out infinite;
 }
+.skin-rose .companion-shadow {
+  background: radial-gradient(ellipse at center, rgba(157, 102, 112, .22), transparent 70%);
+}
 .companion-status {
   position: absolute;
   z-index: 3;
@@ -312,6 +315,54 @@
 }
 .task-chip:active { opacity: .88; }
 .task-chip-warn { border-color: var(--warn-line); background: var(--warn-soft); }
+.task-chip-risk { border-color: var(--danger-line); background: var(--danger-bg); }
+.student-overview { margin-top: 12rpx; }
+.student-status {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  width: 100% !important;
+  margin: 0 0 14rpx;
+  padding: 18rpx 18rpx;
+  text-align: left;
+  border: 1rpx solid var(--line);
+  border-radius: 22rpx;
+  background: var(--surface);
+}
+.student-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 76rpx;
+  height: 76rpx;
+  border-radius: 22rpx;
+  background: var(--surface-raised);
+  color: var(--accent);
+  font-size: 30rpx;
+  font-weight: 750;
+}
+.student-avatar.tone-warn { color: var(--warning); }
+.student-avatar.tone-risk { color: var(--danger); }
+.student-status-main { flex: 1; min-width: 0; }
+.student-status-name { display: flex; align-items: center; gap: 10rpx; color: var(--ink); font-size: 28rpx; font-weight: 750; }
+.student-tag {
+  padding: 2rpx 10rpx;
+  border-radius: 999rpx;
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+  font-size: 18rpx;
+  font-weight: 650;
+  line-height: 1.6;
+}
+.student-tag.tone-warn { background: var(--warn-soft); color: var(--warm-ink); }
+.student-tag.tone-risk { background: var(--danger-bg); color: var(--danger-ink); }
+.student-status-meta { margin-top: 6rpx; color: var(--muted); font-size: 21rpx; line-height: 1.4; }
+.student-track { height: 8rpx; margin-top: 12rpx; border-radius: 99rpx; background: var(--progress-track); overflow: hidden; }
+.student-fill { height: 100%; border-radius: 99rpx; background: var(--accent); }
+.student-fill.tone-warn { background: var(--warning); }
+.student-fill.tone-risk { background: var(--danger); }
+.student-status-week { margin-top: 8rpx; color: var(--muted); font-size: 20rpx; }
 .task-chip-value {
   font-size: 36rpx;
   font-weight: 750;

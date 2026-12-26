@@ -39,6 +39,7 @@ Page({
     exerciseCount: 0, totalSets: 0, doneSets: 0, progressPercent: 0,
     activeSession: null, todayPlan: null, todayPlanDone: false, planCount: 0, recentSessions: [],
     todayCourses: [], todayCourseCount: 0, todayDoneCourseCount: 0, trainingDays: 0, volumeText: '—', todayLabel: '',
+    followupCount: 0, inactiveCount: 0, newStudentCount: 0, studentCards: [], studentOverviewError: '',
     greetName: '你好', planRate: null, recentSummary: null, dailyQuote: null,
     companion: COMPANIONS[4], companionStatus: '今天也来一起动一动吧，训练记录会帮我们看见每一步进步。',
     reduced: false
@@ -60,6 +61,8 @@ Page({
     const owner = user.userId + ':' + app.globalData.role
     const current = () => generation === this._generation && app.globalData.session && owner === app.globalData.session.user.userId + ':' + app.globalData.role
     const today = time.todayKey(), label = time.formatDateLabel(today)
+    this._studentSessionRows = null
+    this._todayCompletedBookings = []
     this.setData({
       canSwitchCoach: canActivateRole(app, 'coach'),
       avatarChar: (user.displayName || '我').slice(0, 1),
@@ -68,6 +71,7 @@ Page({
       loading: true, syncError: '', trainingError: '', bookingError: '',
       todayLabel: label.month + '月' + Number(label.day) + '日 · ' + label.weekday,
       hasStats: false, weekBar: 0, dayBar: 0, sessions: [], todayCourses: [], todayCourseCount: 0, todayDoneCourseCount: 0, pendingCoachCount: 0,
+      followupCount: 0, inactiveCount: 0, newStudentCount: 0, studentCards: [], studentOverviewError: '',
       boundCount: 0, nextBooking: null, recentSessions: [], recentSummary: null, activeSession: null,
       todayPlan: null, todayPlanDone: false, trainingTitle: '正在读取训练计划', trainingSubtitle: '', trainingAction: '查看训练',
       exerciseCount: 0, totalSets: 0, doneSets: 0, progressPercent: 0, planCount: 0, planRateText: '—', planRate: null,
@@ -144,7 +148,12 @@ Page({
     } else {
       const coachId = user.coachProfile && user.coachProfile.coachId
       tasks = [profile,
-        bindingApi.listBoundStudentsForCoachAsync(app).then(bound => { if (current()) this.setData({ sessions: (bound || []).map(student => Object.assign({}, student, { initial: (student.name || '?').slice(0,1) })), boundCount: (bound || []).length }) }),
+        bindingApi.listBoundStudentsForCoachAsync(app).then((bound) => {
+          if (!current()) return
+          const students = bound || []
+          this.setData({ sessions: students.map(student => Object.assign({}, student, { initial: (student.name || '?').slice(0, 1) })), boundCount: students.length })
+          return this.loadStudentOverview(app, students, today, current)
+        }),
         coachId ? Promise.all([
           bookingApi.listBookings(app, { coachId, status: ['pending'] }),
           bookingApi.listBookings(app, { coachId, dateKey: today })
@@ -154,6 +163,8 @@ Page({
             .filter(row => ['pending', 'confirmed', 'in_progress', 'completed'].includes(row.status))
             .sort((a, b) => a.startAt - b.startAt)
             .map(presentBooking)
+          this._todayCompletedBookings = (day.data || []).filter((row) => row.status === 'completed')
+          this.applyStudentOverview(today, current)
           this.setData({
             pendingCoachCount: (pending.data || []).length,
             todayCourses,
@@ -169,6 +180,37 @@ Page({
         this.updateCompanionStatus()
         this.setData({ loading: false })
       })
+  },
+
+  loadStudentOverview(app, students, today, current) {
+    const list = students || []
+    if (!list.length) {
+      if (current()) this.setData({ followupCount: 0, inactiveCount: 0, newStudentCount: 0, studentCards: [], studentOverviewError: '' })
+      return Promise.resolve()
+    }
+    return Promise.all(list.map((student) => trainingApi.listSessions(app, {
+      studentId: student.studentId,
+      status: ['draft', 'in_progress', 'completed']
+    }).then((res) => ({ student, sessions: res.data || [] })).catch(() => ({ student, failed: true })))).then((rows) => {
+      if (!current()) return
+      this._studentSessionRows = rows
+      this._studentOverviewToday = today
+      this.applyStudentOverview(today, current)
+    })
+  },
+
+  applyStudentOverview(today, current) {
+    if (current && !current()) return
+    const rows = this._studentSessionRows
+    if (!rows) return
+    const ready = rows.filter((row) => !row.failed).map((row) => summarizeStudent(row.student, row.sessions, today || this._studentOverviewToday, this._todayCompletedBookings || []))
+    this.setData({
+      followupCount: ready.filter((row) => row.pendingReview).length,
+      inactiveCount: ready.filter((row) => row.inactive).length,
+      newStudentCount: ready.filter((row) => row.newThisMonth).length,
+      studentCards: ready.slice().sort(compareStudents).slice(0, 3),
+      studentOverviewError: rows.some((row) => row.failed) ? '学员训练统计加载失败，请重试' : ''
+    })
   },
 
   updateCompanionStatus() {
@@ -302,6 +344,63 @@ function presentBooking(row) {
     dateDisplay: label ? label.month + '/' + Number(label.day) : dateKey,
     weekdayDisplay: label ? label.weekday : ''
   })
+}
+
+function weekStart(today) {
+  const weekday = time.toShanghaiParts(time.shanghaiLocalToMs(today, '12:00')).weekday
+  return time.addDays(today, -((weekday + 6) % 7))
+}
+
+function dayGap(fromKey, toKey) {
+  const start = time.shanghaiLocalToMs(fromKey, '12:00')
+  const end = time.shanghaiLocalToMs(toKey, '12:00')
+  if (start == null || end == null) return null
+  return Math.round((end - start) / 86400000)
+}
+
+function activityText(lastDate, today) {
+  if (!lastDate) return '尚未训练'
+  const gap = dayGap(lastDate, today)
+  if (gap === 0) return '今天训练过'
+  if (gap === 1) return '1 天前训练'
+  if (gap > 1) return gap + ' 天前训练'
+  return '最近训练 ' + lastDate
+}
+
+function summarizeStudent(student, sessions, today, completedBookings) {
+  const rows = (sessions || []).filter((row) => row.source_type !== 'coach_post_session' && row.status !== 'abandoned')
+  const completed = rows.filter((row) => row.status === 'completed')
+  const todayRows = completed.filter((row) => row.business_date === today)
+  const classDone = (completedBookings || []).some((row) => (row.student_id || row.studentId) === student.studentId)
+  const pendingReview = (todayRows.length > 0 && todayRows.some((row) => !row.coach_reviewed_at)) || (classDone && !todayRows.some((row) => row.coach_reviewed_at))
+  const last = completed.slice().sort((a, b) => String(b.business_date || '').localeCompare(String(a.business_date || '')))[0]
+  const lastDate = last && last.business_date
+  const boundDate = student.boundAt ? time.shanghaiDateKey(student.boundAt) : ''
+  const reference = lastDate || boundDate
+  const gap = reference ? dayGap(reference, today) : null
+  const inactive = gap != null && gap > 7
+  const weekFrom = weekStart(today)
+  const weekCount = completed.filter((row) => row.business_date >= weekFrom && row.business_date <= today).length
+  const tone = pendingReview ? 'warn' : inactive ? 'risk' : 'ok'
+  const tag = pendingReview ? '待点评' : inactive ? '超一周未上' : weekCount ? '本周已练' : '已绑定'
+  return {
+    studentId: student.studentId,
+    name: student.name || '学员',
+    avatar: (student.name || '?').slice(0, 1),
+    tag,
+    tone,
+    meta: activityText(lastDate, today),
+    weekCount,
+    weekBar: Math.min(100, weekCount * 25),
+    pendingReview,
+    inactive,
+    newThisMonth: !!boundDate && boundDate.slice(0, 7) === String(today || '').slice(0, 7)
+  }
+}
+
+function compareStudents(a, b) {
+  const rank = (row) => (row.pendingReview ? 0 : row.inactive ? 1 : 2)
+  return rank(a) - rank(b) || b.weekCount - a.weekCount || String(a.name).localeCompare(String(b.name), 'zh')
 }
 
 function companionStorageKey(userId) { return 'trainbuddy-home-companion:' + String(userId || '') }

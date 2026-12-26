@@ -151,6 +151,12 @@ Page({
   },
 
   goRecord() {
+    const app = getApp()
+    if (app.globalData.role === 'coach' && !app.globalData.activeSubjectId) {
+      app.toast('请先从学员页选择学员')
+      wx.redirectTo({ url: '/pages/students/index' })
+      return
+    }
     wx.navigateTo({ url: '/pages/record/index' })
   },
 

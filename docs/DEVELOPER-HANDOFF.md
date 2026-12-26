@@ -1,6 +1,6 @@
 # TrainBuddy 开发接手指南
 
-更新：2026-12-20。当前工作区在 `srz_release`，代码记录到 [V1.39](releases/V1.39.md)。未特别指定分支时，协作仍沿用已有 `main`；用户指定 `srz_release` 或 `hyy_release` 时使用已有分支，不自行新建。先读本文，再读 [V1.39 本阶段汇总](design-archive/V1.39/README.md)、[V1.38 计划草稿拦截与编辑页](design-archive/V1.38/README.md)、[V1.37 计划生效时间](design-archive/V1.37/README.md)、[V1.36 教练自然周课表](design-archive/V1.36/README.md)、[V1.35 冗余清理](design-archive/V1.35/README.md)、[V1.34 教练学员转盘](design-archive/V1.34/README.md)、[V1.33 训练页与进展节奏](design-archive/V1.33/README.md)、[V1.32 学员约课](design-archive/V1.32/README.md)、[V1.31 弹窗与首页叠层](design-archive/V1.31/README.md)、[V1.30 首页搭子](design-archive/V1.30/README.md) 与 [V1.27 品牌色](design-archive/V1.27/README.md)。动作库仍为固定搜索、左侧分类、顶部器械和双列卡片，结果分页由内部 scroll-view 触底驱动，不能只依赖页面 onReachBottom。分页查询使用末尾 bodyPart，视口分类 activeBodyPart 仅用于导航高亮；sectionHistory 保存已完成分类，不要将两者混用。关键词搜索不自动跨分类。本文件记录接手步骤，不代表生产发布验收。早期 V1.3–V1.6 的设计细节仍在对应归档里。
+更新：2026-12-27。当前工作区在 `main`，代码记录到 [V1.41](releases/V1.41.md)。未特别指定分支时，协作仍沿用已有 `main`；用户指定 `srz_release` 或 `hyy_release` 时使用已有分支，不自行新建。先读本文，再读 [V1.41 课后记录、工作台与玫瑰金](design-archive/V1.41/README.md)、[V1.40 页面配色](design-archive/V1.40/README.md)、[V1.39 本阶段汇总](design-archive/V1.39/README.md)、[V1.38 计划草稿拦截与编辑页](design-archive/V1.38/README.md)、[V1.37 计划生效时间](design-archive/V1.37/README.md)、[V1.36 教练自然周课表](design-archive/V1.36/README.md)、[V1.35 冗余清理](design-archive/V1.35/README.md)、[V1.34 教练学员转盘](design-archive/V1.34/README.md)、[V1.33 训练页与进展节奏](design-archive/V1.33/README.md)、[V1.32 学员约课](design-archive/V1.32/README.md)、[V1.31 弹窗与首页叠层](design-archive/V1.31/README.md)、[V1.30 首页搭子](design-archive/V1.30/README.md) 与 [V1.27 品牌色](design-archive/V1.27/README.md)。动作库仍为固定搜索、左侧分类、顶部器械和双列卡片，结果分页由内部 scroll-view 触底驱动，不能只依赖页面 onReachBottom。当日训练的选择动作页里，「常用动作」只统计公开目录动作，忽略旧预设库短 ID（如 squat / hip_thrust）。分页查询使用末尾 bodyPart，视口分类 activeBodyPart 仅用于导航高亮；sectionHistory 保存已完成分类，不要将两者混用。关键词搜索不自动跨分类。本文件记录接手步骤，不代表生产发布验收。早期 V1.3–V1.6 的设计细节仍在对应归档里。
 
 ## 新电脑第一次启动（Windows PowerShell）
 
@@ -65,14 +65,14 @@ node scripts/check-interaction-build.cjs
 | 区域 | 入口 | 接手要点 |
 | --- | --- | --- |
 | 三导航与角色 | components/bottom-nav、utils/role、utils/guard | 教练工作台/学员/日程，学员首页/训练/进展；权限由服务端授予 |
-| 品牌与皮肤 | components/brand-logo、styles/tokens.wxss、styles/skin-dark.wxss、utils/theme.js | 圆形头盔标志；浅色白底黑字，深色近黑底；强调色为驼金与青铜。减少动效的开关在个人中心 |
-| 教练记录 | pages/record、components/voice-input、utils/speechComposer | voice-input 仅展示状态；原文、候选、实际训练组不同层；不要合并成同一份数据 |
+| 品牌与皮肤 | components/brand-logo、styles/tokens.wxss、styles/skin-dark.wxss、styles/skin-rose.wxss、utils/theme.js | 圆形头盔标志；白金为白底黑字配驼金青铜，黑金为近黑底，玫瑰金为浅粉底配玫瑰金强调。个人中心可切换三套皮肤。减少动效的开关在个人中心 |
+| 教练记录 | pages/record、components/voice-input、utils/speechComposer | 从学员页或今日课程进入，不再在课后页选学员。页面展示学员当天训练，教练可修正重量和次数，再发布语音/文字点评。工作台不再放「记录训练」入口。 |
 | 学员详情 | pages/student-profile | 训练历史和计划优先，授权生活资料折叠；私人备注不得展示给学员 |
-| 工作台/日程 | pages/home、booking、schedule-rules | 教练日视图看当天时间轴，周视图看自然周课表摘要；待确认不是预约成功；演示排班仅 develop 且 demo=1 的显式入口 |
+| 工作台/日程 | pages/home、booking、schedule-rules | 工作台保留今日课程、待确认、已完成，并统计今日待跟进、超一周未上课和本月新增学员。学员状态概览默认前 3 人，查看更多进入学员页。原辅助工具改称快捷入口。学员页内容横向铺满；右侧转盘以覆盖层弹出，毛玻璃只作用在圆盘区域，不再挤窄布局。教练日视图看当天时间轴，周视图看自然周课表摘要；待确认不是预约成功；演示排班仅 develop 且 demo=1 的显式入口 |
 | 体态 | pages/ai?tool=posture | 直达模式；照片仍归当前登录账号，不自动变成所选学员的照片或评估 |
-| 动作库 | pages/exercises、exercise-detail、server/src/data/exercise-catalog.json | 公开目录 800+；筛选分页；示范图 jsDelivr；自定义动作不进公开列表 |
-| 样式 | styles/tokens、styles/skin-dark、页面 WXSS | 黑金青铜语义色；不靠连续追加覆盖修样式 |
-| API 与数据 | server/src/routes、services、store；miniprogram/services | 本轮保持契约、数据库与权限逻辑不变 |
+| 动作库 | pages/exercises、exercise-detail、server/src/data/exercise-catalog.json | 公开目录 800+；筛选分页；示范图 jsDelivr；自定义动作不进公开列表。训练选择页的常用动作忽略旧预设短 ID |
+| 样式 | styles/tokens、styles/skin-dark、styles/skin-rose、页面 WXSS | 白金 / 黑金 / 玫瑰金语义色；不靠连续追加覆盖修样式 |
+| API 与数据 | server/src/routes、services、store；miniprogram/services | 课后记录改为读取学员当天训练；绑定教练可修正已完成组的重量和次数，并通过 `/sessions/:id/coach-review` 发布点评。旧课后训练表接口仍保留，但新页面不再创建。 |
 | AI/语音协作 | server 的供应商、Prompt 与 ASR 模块 | 若芷负责的接口和 Prompt 不在前端视觉调整中顺手修改；真实服务验收单独记录 |
 
 ## 下一步先解决什么

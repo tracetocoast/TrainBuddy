@@ -148,7 +148,7 @@
 
   <view class="section-head tools-heading"><view class="section-title">记录与学习</view></view>
   <view class="points-card" wx:if="{{role === 'student'}}" bindtap="goPoints"><view class="points-icon">✦</view><view class="grow"><view class="points-title">积分与成就</view><view class="points-sub">查看积分、成就和可兑换服务</view></view><text class="entry-arrow">›</text></view>
-  <button class="growth-tool growth-tool-solo" wx:if="{{role === 'coach'}}" bindtap="goRecord"><view class="tool-icon">＋</view><view class="grow"><view class="tool-title">课后训练记录</view><view class="tool-sub">语音录入与同步学员</view></view><text class="entry-arrow">›</text></button>
+  <button class="growth-tool growth-tool-solo" wx:if="{{role === 'coach'}}" bindtap="goRecord"><view class="tool-icon">＋</view><view class="grow"><view class="tool-title">课后训练记录</view><view class="tool-sub">核对当天训练并写点评</view></view><text class="entry-arrow">›</text></button>
   <view class="growth-tools-row">
     <button class="growth-tool-tile" bindtap="goDiary"><view class="tool-icon diary-tool">▤</view><view class="tool-title">每日日记</view></button>
     <button class="growth-tool-tile" bindtap="goExercises"><view class="tool-icon exercise-tool">⌁</view><view class="tool-title">动作库</view></button>

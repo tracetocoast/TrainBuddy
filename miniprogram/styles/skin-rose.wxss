@@ -1,0 +1,103 @@
+/* 玫瑰金皮肤 · 浅色底，强调色由白金驼金/青铜转到玫瑰金色相。
+   仅在页面根节点挂 .skin-rose 时生效。选择器重复一次类名以提高优先级。 */
+.skin-rose.skin-rose {
+  --ink: #1c1617;
+  --muted: #75686c;
+  --paper: #fffafa;
+  --surface: #fffafa;
+  --surface-raised: #f7f0ef;
+  --soft: #f6eae8;
+  --line: #ead8d6;
+  --accent: #c4898e;
+  --bronze: #9d6670;
+  --lime: #c4898e;
+  --purple: #8478a5;
+  --signal: #c4898e;
+  --graphite: #1c1617;
+  --positive: #9d6670;
+  --danger: #b42332;
+  --warning: #8a5a26;
+
+  --ok-soft: #f6eae8;
+  --ok-ink: #7a4f56;
+  --ok-line: #e0c4c2;
+  --warn-soft: #f6eee2;
+  --warn-ink: #805d36;
+  --warn-line: #dfc8a8;
+  --danger-soft: #fff1f2;
+  --danger-line: #f1cbd0;
+  --disabled-bg: #f0e8e7;
+  --disabled-line: #e0d4d3;
+  --disabled-ink: #81767a;
+  --progress-track: #eadfde;
+
+  --shadow-soft: 0 8rpx 28rpx rgba(90, 52, 58, 0.08);
+
+  --ix-ink: var(--ink);
+  --ix-muted: var(--muted);
+  --ix-surface: var(--surface);
+  --ix-line: var(--line);
+  --ix-accent: var(--accent);
+  --ix-soft: var(--soft);
+  --ix-error: var(--danger);
+
+  --on-accent: #ffffff;
+  --graphite-ink: #1c1617;
+  --pine-ink: #2a2123;
+  --hero-ink: #fff7f6;
+  --hero-muted: #e8d0d0;
+  --ok-bg: #f6eae8;
+  --danger-bg: #fff1f2;
+  --danger-ink: #a52b3b;
+  --tint-1: #fdf7f6;
+  --tint-2: #f6eae8;
+  --green-soft: #f6eae8;
+  --green-strong: #ead0ce;
+  --deep-green: #9d6670;
+  --muted-2: #8a7c80;
+  --ink-2: #3d3234;
+  --blue-tint: #f7f9fc;
+  --blue-tint-2: #dfe7ff;
+  --blue-line: #e4d9d8;
+  --blue-soft: #b7c6f9;
+  --blue-muted: #738093;
+  --blue-ink: #526071;
+  --warm-ink: #805d36;
+  --warm-tint: #f6eee2;
+
+  --linen-1: #fdf7f6;
+  --linen-2: #f3e6e4;
+  --linen-3: #e6d2d0;
+  --mint-1: #f8f1f0;
+  --mint-2: #efdcd9;
+  --mint-3: #e6ccc9;
+  --pine-1: #2a2123;
+  --pine-2: #4a3538;
+  --rose-tint: #f6e4e2;
+  --rose-line: #e8cfcb;
+  --steel-ink: #5b7c99;
+  --glass-1: rgba(255, 250, 250, 0.86);
+  --glass-2: rgba(255, 250, 250, 0.72);
+
+  min-height: 100vh;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.field-notes.skin-rose {
+  --fn-paper: #fffafa;
+  --fn-ink: #1c1617;
+  --fn-clay: #c4898e;
+  --fn-muted: #75686c;
+  --fn-line: #ead8d6;
+  --fn-done: #9d6670;
+  --fn-done-paper: #f6eae8;
+  --fn-inset: #f7f0ef;
+  --bronze: #9d6670;
+  --on-accent: #ffffff;
+  --ok-ink: #7a4f56;
+  --ok-line: #e0c4c2;
+  --green-strong: #ead0ce;
+  --soft: #f6eae8;
+  --ix-soft: #f6eae8;
+}

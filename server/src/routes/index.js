@@ -773,8 +773,8 @@ function buildRouter() {
       const out = await unwrap(trainingService.listSessions(app, filter))
       let list = out.data || []
       if (filter.studentId !== req.actor.userId) {
-        // 教练：只能看已同步 / 已完成；私人备注在详情层剥离
-        list = list.filter((s) => s.shared_at || s.status === 'completed')
+        // 教练可看学员自己的训练（含进行中）；未同步的教练旧课后表仍隐藏
+        list = list.filter((s) => s.source_type !== 'coach_post_session' || s.shared_at || s.status === 'completed')
       } else {
         // 学员：看不到教练未同步的课后表草稿（AC15）
         list = list.filter((s) => {
@@ -802,7 +802,7 @@ function buildRouter() {
       const isOwnerCoach = s.coach_id === req.actor.userId
       if (!isOwnerStudent && !isOwnerCoach) {
         assertCoachReadStudent(req.app.locals.store.state, req.actor.userId, s.student_id)
-        if (!s.shared_at && s.status !== 'completed') {
+        if (s.source_type === 'coach_post_session' && !s.shared_at && s.status !== 'completed') {
           throw new AppError('FORBIDDEN', '草稿未同步')
         }
       }
@@ -902,8 +902,37 @@ function buildRouter() {
             extra: { latest_revision: cur.data.revision }
           })
         }
+        const coachCorrection =
+          hasRole(req.actor, 'coach') &&
+          cur.data.student_id !== req.actor.userId &&
+          cur.data.source_type !== 'coach_post_session'
         const out = await unwrap(
-          trainingService.updateActualSet(app, req.params.id, req.params.setId, req.body)
+          trainingService.updateActualSet(app, req.params.id, req.params.setId, req.body, { coachCorrection })
+        )
+        return out.data
+      })
+      ok(res, data)
+    } catch (e) {
+      next(e)
+    }
+  })
+
+  r.post('/sessions/:id/coach-review', authRequired, idempotency(), async (req, res, next) => {
+    try {
+      const data = await req.app.locals.store.tx(async () => {
+        const app = asApp(req.app.locals.store)
+        const cur = await unwrap(trainingService.getSession(app, req.params.id))
+        if (!hasRole(req.actor, 'coach')) throw new AppError('FORBIDDEN', '仅教练可发布课后点评')
+        assertCoachReadStudent(req.app.locals.store.state, req.actor.userId, cur.data.student_id)
+        if (cur.data.source_type === 'coach_post_session') {
+          throw new AppError('INVALID_STATE', '请基于学员当天训练发布点评')
+        }
+        const out = await unwrap(
+          trainingService.publishCoachReview(app, req.params.id, {
+            publicNote: req.body.publicNote != null ? req.body.publicNote : req.body.public_note,
+            privateNote: req.body.privateNote != null ? req.body.privateNote : req.body.private_note,
+            coachId: req.actor.userId
+          })
         )
         return out.data
       })
@@ -1974,6 +2003,10 @@ function assertSessionEditor(req, session) {
   if (session.source_type === 'coach_post_session') {
     if (session.coach_id === req.actor.userId && hasRole(req.actor, 'coach')) return
   } else if (session.student_id === req.actor.userId) return
+  else if (hasRole(req.actor, 'coach')) {
+    assertCoachReadStudent(req.app.locals.store.state, req.actor.userId, session.student_id)
+    return
+  }
   throw new AppError('FORBIDDEN', '无权编辑该训练')
 }
 

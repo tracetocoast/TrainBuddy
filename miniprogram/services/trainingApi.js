@@ -105,6 +105,14 @@ function updateActualSet(app, sessionId, setId, patch) {
     .then((res) => ({ data: res.data, request_id: res.request_id }))
 }
 
+function publishCoachReview(app, sessionId, payload) {
+  return http
+    .post('/sessions/' + sessionId + '/coach-review', payload || {}, {
+      idempotencyKey: 'review_' + sessionId + '_' + Date.now()
+    })
+    .then((res) => ({ data: res.data, request_id: res.request_id }))
+}
+
 function finalizeSession(app, sessionId, opts) {
   return http
     .post(
@@ -258,6 +266,7 @@ module.exports = {
   removeExercise,
   mergeParsedSegments,
   updateActualSet,
+  publishCoachReview,
   finalizeSession,
   abandonSession,
   listSessions,

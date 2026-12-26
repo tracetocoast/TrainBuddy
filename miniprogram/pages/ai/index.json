@@ -1,8 +1,8 @@
 {
   "navigationBarTitleText": "AI助手",
-  "navigationBarBackgroundColor": "#fafbf7",
+  "navigationBarBackgroundColor": "#ffffff",
   "navigationBarTextStyle": "black",
-  "backgroundColor": "#fafbf7",
+  "backgroundColor": "#ffffff",
   "usingComponents": {
     "bottom-nav": "/components/bottom-nav/index",
     "brand-logo": "/components/brand-logo/index",

@@ -15,7 +15,7 @@ const paths = {
   booking:'<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 2v6m8-6v6M4 11h16m-11 5h2"/>'
 }
 const result = {}
-for (const [tone,color] of Object.entries({ink:'#25352c',muted:'#6e7c72',green:'#28744e',bronze:'#9a7142',white:'#ffffff',danger:'#b42332'})) {
+for (const [tone,color] of Object.entries({ink:'#25352c',muted:'#6e7c72',green:'#28744e',bronze:'#9a7142',rose:'#9d6670',white:'#ffffff',danger:'#b42332'})) {
   result[tone] = {}
   for (const [name,body] of Object.entries(paths)) {
     const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="'+color+'" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+body+'</svg>'

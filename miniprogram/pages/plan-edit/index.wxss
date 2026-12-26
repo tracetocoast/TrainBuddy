@@ -27,6 +27,9 @@
   background: radial-gradient(circle, rgba(199, 164, 90, 0.28), rgba(199, 164, 90, 0));
   pointer-events: none;
 }
+.skin-rose .plan-hero::after {
+  background: radial-gradient(circle, rgba(196, 137, 142, 0.28), rgba(196, 137, 142, 0));
+}
 
 .plan-kicker {
   color: var(--hero-muted);

@@ -1,5 +1,5 @@
 <page-meta background-color="{{pageBg}}" />
-<view class="page coach-scope students-page {{wheelOpen ? 'is-wheel' : ''}} {{skinClass}}">
+<view class="page coach-scope students-page {{reduced ? 'ui-reduced' : ''}} {{skinClass}}">
   <view class="ui-state" wx:if="{{loading && !selectedId}}">正在同步学员…</view>
   <view class="ui-state ui-state-error" wx:if="{{error}}">{{error}}<button class="link" bindtap="reload">重试加载</button></view>
 
@@ -92,7 +92,7 @@
     <view class="arc-chevron"></view>
   </button>
 
-  <view class="wheel-layer" wx:if="{{wheelOpen}}" catchtouchmove="swallow">
+  <view class="wheel-layer {{wheelOpen ? 'is-open' : ''}}" wx:if="{{wheelItems.length}}" catchtouchmove="swallow">
     <arc-picker class="wheel" items="{{wheelItems}}" value="{{selectedId}}" bindchange="onPickStudent" />
   </view>
 

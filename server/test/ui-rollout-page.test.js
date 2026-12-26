@@ -80,6 +80,54 @@ test('coach homepage uses its own profile and actual day courses, without queryi
   await page.refreshPage();assert.equal(page.data.todayCourseCount,1);assert.equal(page.data.pendingCoachCount,1);assert.equal(page.data.boundCount,1)
   assert.equal(calls.includes('plans'),false);assert.equal(calls.includes('growth'),false)
 })
+test('coach homepage summarizes follow-up, inactive and new students and previews the first three',async()=>{
+  const today=time.todayKey()
+  const old=time.addDays(today,-10)
+  const students=[
+    {studentId:'a',name:'张伟',boundAt:time.shanghaiLocalToMs('2025-11-01','12:00')},
+    {studentId:'b',name:'李娜',boundAt:time.shanghaiLocalToMs('2025-11-01','12:00')},
+    {studentId:'c',name:'王芳',boundAt:time.shanghaiLocalToMs('2025-11-01','12:00')},
+    {studentId:'d',name:'新人',boundAt:time.shanghaiLocalToMs(today,'12:00')}
+  ]
+  const sessions={
+    a:[{session_id:'a1',student_id:'a',source_type:'from_plan',status:'completed',business_date:today}],
+    b:[{session_id:'b1',student_id:'b',source_type:'from_plan',status:'completed',business_date:time.addDays(today,-2),coach_reviewed_at:1}],
+    c:[{session_id:'c1',student_id:'c',source_type:'from_plan',status:'completed',business_date:old}],
+    d:[]
+  }
+  const {page}=setup('coach',{
+    binding:{listBoundStudentsForCoachAsync:async()=>students},
+    training:{listSessions:async(app,query)=>({data:sessions[query.studentId]||[]})},
+    booking:{listBookings:async(app,query)=>({data:query.dateKey?[{booking_id:'class',student_id:'a',status:'completed',startAt:1}]:[]})}
+  })
+  await page.refreshPage()
+  assert.equal(page.data.followupCount,1)
+  assert.equal(page.data.inactiveCount,1)
+  assert.equal(page.data.newStudentCount,1)
+  assert.equal(page.data.studentCards.length,3)
+  assert.equal(page.data.studentCards[0].name,'张伟')
+  assert.equal(page.data.studentCards[0].tag,'待点评')
+  const home=fs.readFileSync(path.join(root,'pages/home/index.wxml'),'utf8')
+  assert.ok(home.includes('学员状态概览'))
+  assert.ok(home.includes('快捷入口'))
+  assert.ok(home.includes('本月新增学员'))
+  assert.equal(home.includes('辅助工具'),false)
+})
+test('coach students page fills the width and overlays the wheel without squeezing layout',()=>{
+  const wxml=fs.readFileSync(path.join(root,'pages/students/index.wxml'),'utf8')
+  const wxss=fs.readFileSync(path.join(root,'pages/students/index.wxss'),'utf8')
+  assert.equal(wxml.includes('is-wheel'),false)
+  assert.equal(wxml.includes('wheel-frost'),false)
+  assert.ok(wxml.includes('wheel-layer'))
+  assert.ok(wxml.includes('bindtap="onToggleWheel"'))
+  assert.equal(/\.students-page\s*\{[^}]*padding-right/.test(wxss),false)
+  assert.equal(wxss.includes('padding-right: 280rpx'),false)
+  assert.equal(wxss.includes('.wheel-frost'),false)
+  assert.ok(wxss.includes('.wheel-layer'))
+  assert.ok(wxss.includes('backdrop-filter'))
+  assert.ok(wxss.includes('.wheel-layer.is-open'))
+  assert.ok(wxss.includes('transition: transform'))
+})
 test('failed homepage API is visible and does not invent training content',async()=>{
   const {page}=setup('student',{training:{listPlansForStudent:async()=>{throw Error('网络不可用')}}})
   await page.refreshPage();assert.equal(page.data.trainingError,'网络不可用');assert.equal(page.data.activeSession,null);assert.equal(page.data.loading,false)
@@ -166,37 +214,33 @@ test('food photo keeps the diary date and can return to handwritten logging',()=
   page.goDiary()
   assert.equal(urls[1],'/pages/diary/index?date=2026-11-07')
 })
-test('coach record composer keeps typed text while voice handlers exist',()=>{
+test('coach record composer keeps typed comments while voice handlers exist',()=>{
   let page
   const source=path.join(root,'pages/record/index.js')
   const wxStub={getSetting(opts){opts&&opts.fail&&opts.fail()},authorize(){},getRecorderManager(){return {start(){},stop(){},onStop(){},onError(){}}},getFileSystemManager(){return {readFile(){}}}}
   vm.runInNewContext(fs.readFileSync(source,'utf8'),{Page:p=>{page=p},require:createRequire(source),wx:wxStub,getApp:()=>({globalData:{},toast(){}})})
   page.setData=function(values){Object.assign(this.data,values)}
   page.onLoad()
-  page.setData({textInput:'卧推 50kg 5次 3组',session:{status:'in_progress'},voiceBusy:false,syncing:false})
-  assert.equal(page.data.textInput,'卧推 50kg 5次 3组')
-  assert.equal(typeof page.onRecStart,'function')
-  assert.equal(typeof page.onRecEnd,'function')
-  assert.equal(typeof page.onNoteRecStart,'function')
-  assert.equal(typeof page.onParseText,'function')
-  page.setData({recording:true})
-  page.onTextInput({detail:{value:'卧推 50kg 5次 3组 已编辑'}})
-  assert.equal(page.data.textInput,'卧推 50kg 5次 3组 已编辑')
+  page.setData({publicNote:'注意肩胛',session:{status:'completed'},voiceBusy:false,syncing:false})
+  assert.equal(page.data.publicNote,'注意肩胛')
+  assert.equal(typeof page.onNoteVoiceToggle,'function')
+  page.onPublicNote({detail:{value:'注意肩胛，下次先降重量'}})
+  assert.equal(page.data.publicNote,'注意肩胛，下次先降重量')
 })
-test('coach sync serializes set completion and finalizes the revision actually returned by API',async()=>{
-  let page, writes=0, finalizations=0
-  const initial={session_id:'c-session',revision:1,exercises:[{sets:[{id:'a',state:'done'},{id:'b',state:'done'}]}]}
+test('coach review serializes corrections and publishes the saved session',async()=>{
+  let page, writes=0, reviews=0
+  const initial={session_id:'c-session',revision:1,shared_at:1,coach_id:'coach',exercises:[{sets:[{id:'a',state:'done'},{id:'b',state:'done'}]}]}
   const api={
-    EXERCISE_LIBRARY:[],async updateActualSet(){writes++;return {data:{...initial,revision:1+writes}}},
-    async finalizeSession(app,id,opts){finalizations++;assert.equal(opts.baseRevision,3);return {data:{session:{...initial,status:'completed',revision:4}}}}
+    async updateActualSet(){writes++;return {data:{...initial,revision:1+writes}}},
+    async publishCoachReview(){reviews++;return {data:{...initial,public_note:'注意肩胛',shared_at:2,coach_id:'coach',coach_reviewed_at:2}}}
   }
   const dialog={confirm(){return Promise.resolve({confirm:true})},alert(){return Promise.resolve({confirm:true})}}
-  const load=(id)=>id.endsWith('trainingApi')?api:id.endsWith('dialog')?dialog:id.endsWith('speechComposer')?{createSpeechComposer(){return{}},MOCK_DEMO:{}}:id.endsWith('interaction')?{reducedMotion(){return false}}:{}
+  const load=(id)=>id.endsWith('trainingApi')?api:id.endsWith('dialog')?dialog:id.endsWith('speechComposer')?{createSpeechComposer(){return{}},MOCK_DEMO:{}}:id.endsWith('interaction')?{reducedMotion(){return false}}:id.endsWith('time')?{todayKey(){return '2026-12-20'}}:{}
   vm.runInNewContext(fs.readFileSync(path.join(root,'pages/record/index.js'),'utf8'),{Page:p=>{page=p},require:load,getApp:()=>({toast(){}}),wx:{}})
-  page.setData=function(values){Object.assign(this.data,values)};page.setData({session:initial,student:'学员'})
+  page.setData=function(values){Object.assign(this.data,values)};page.setData({session:initial,sessions:[initial],student:'学员',publicNote:'注意肩胛'})
   page._pendingWrites={'set:a':()=>api.updateActualSet(),'set:b':()=>api.updateActualSet()}
-  await page.onFinalize()
-  page.onFinalize()
-  for(let n=0;n<30&&finalizations===0;n++) await new Promise(resolve=>setImmediate(resolve))
-  assert.equal(writes,2);assert.equal(finalizations,1);assert.equal(page.data.syncing,false)
+  await page.onPublishReview()
+  page.onPublishReview()
+  for(let n=0;n<30&&reviews===0;n++) await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(writes,2);assert.equal(reviews,1);assert.equal(page.data.syncing,false)
 })

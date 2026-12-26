@@ -3,6 +3,7 @@ const exerciseApi = require('../../services/exerciseApi')
 
 const trainingApi = require('../../services/trainingApi')
 const PAGE_SIZE = 30
+const PRESET_LIBRARY_IDS = new Set(['squat', 'rdl', 'hip_thrust', 'bench', 'core'].concat((trainingApi.EXERCISE_LIBRARY || []).map((item) => item.id)))
 
 Page({
   data: {
@@ -59,7 +60,7 @@ Page({
         for (const exercise of session.exercises || []) {
           if (!(exercise.sets || []).some(set => set.state === 'done')) continue
           const key = exercise.exerciseId || exercise.name
-          if (!key || seen.has(key)) continue
+          if (!key || seen.has(key) || PRESET_LIBRARY_IDS.has(exercise.exerciseId) || PRESET_LIBRARY_IDS.has(key)) continue
           seen.add(key)
           counts[key] = (counts[key] || 0) + 1
           if (!exercise.exerciseId) continue

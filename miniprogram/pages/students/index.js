@@ -1,6 +1,7 @@
 const { syncRoleBar } = require('../../utils/role')
 const { requireCoachRole } = require('../../utils/guard')
 const { canCoachReadStudent } = require('../../utils/permission')
+const { reducedMotion } = require('../../utils/interaction')
 const bindingApi = require('../../services/bindingApi')
 const bookingApi = require('../../services/bookingApi')
 const trainingApi = require('../../services/trainingApi')
@@ -100,6 +101,7 @@ Page({
     loading: false,
     error: '',
     wheelOpen: false,
+    reduced: false,
     wheelItems: [],
     selectedId: '',
     selectedName: '',
@@ -127,6 +129,7 @@ Page({
   onShow() {
     if (!requireCoachRole(this)) return
     syncRoleBar(this)
+    this.setData({ reduced: reducedMotion() })
     this.reload()
   },
 

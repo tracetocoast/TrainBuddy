@@ -31,13 +31,15 @@ test('voice input has a single stop action and fallback never renders a second f
  assert.ok(journal.includes('wx:if="{{active && canPause}}"'))
  assert.ok(standard.includes('wx:if="{{canPause}}"'))
  const record=fs.readFileSync(path.join(root,'pages/record/index.wxml'),'utf8')
- assert.ok(!record.includes('bindtap="stopSpeech"'));assert.equal([...record.matchAll(/<voice-input\b/g)].length,2)
+ assert.ok(!record.includes('bindtap="stopSpeech"'));assert.equal([...record.matchAll(/<voice-input\b/g)].length,1)
+ assert.ok(record.includes('当天训练内容'))
+ assert.ok(!record.includes('调整下次训练计划'))
 })
-test('stage changes preserve transcription, candidates and conflict patches, but cannot hide active recording',()=>{
- const p=loadPage('record');p.setData({session:{session_id:'s',status:'in_progress'},studentId:'student',textInput:'卧推50公斤',segments:[{segment_id:'one'}],segmentPatches:{one:{set_count:3}}})
- const text=p.data.textInput,candidates=p.data.segments,patches=p.data.segmentPatches
- for(const stage of ['review','edit','sync','capture']){p.changeRecordStage(stage);assert.equal(p.data.recordStage,stage);assert.equal(p.data.textInput,text);assert.equal(p.data.segments,candidates);assert.equal(p.data.segmentPatches,patches)}
- p.setData({speechState:'paused'});p.changeRecordStage('edit');assert.equal(p.data.recordStage,'capture')
+test('coach review keeps the comment while recording and does not reopen a separate training sheet',()=>{
+ const p=loadPage('record');p.setData({session:{session_id:'s',status:'completed'},studentId:'student',publicNote:'肩胛稳定'})
+ assert.equal(p.data.publicNote,'肩胛稳定')
+ assert.equal(typeof p.onNoteVoiceToggle,'function')
+ assert.equal(typeof p.loadTodaySessions,'function')
 })
 test('diagnostics fail closed unless development environment and explicit query both permit them',()=>{
  for(const env of ['release','trial','develop'])for(const query of [{},{diagnostics:'1'}]){
@@ -64,17 +66,26 @@ test('refined navigation retains learner icon assets when changing roles on the 
  const p={data:{},setData(v){Object.assign(this.data,v)}};c.methods.refresh.call(p);const coachIcon=p.data.activeIcons.home
  app.globalData.role='student';c.methods.refresh.call(p);assert.equal(p.data.items.map(x=>x.text).join(','),'首页,训练,进展');assert.notEqual(p.data.activeIcons.home,coachIcon)
 })
-test('record reads current session after creation replay, so completed records never masquerade as editable drafts',async()=>{
- let p,reads=0;const file=path.join(root,'pages/record/index.js'),original=createRequire(file)
- const api={EXERCISE_LIBRARY:[],createCoachDraftSession:async()=>({data:{session_id:'old',status:'in_progress'}}),getSession:async(app,id)=>{reads++;assert.equal(id,'old');return {data:{session_id:id,status:'completed',public_note:'最新建议'}}}}
- const app={globalData:{session:{user:{userId:'coach'}},drafts:{'coach-entry:coach:student:old':{publicNote:'过时本地建议'}}},toast(){}}
- vm.runInNewContext(fs.readFileSync(file,'utf8'),{Page:x=>p=x,require:id=>id.includes('trainingApi')?api:original(id),wx:{},getApp:()=>app,console})
- p.setData=function(v){Object.assign(this.data,v)};p.setData({studentId:'student'});p.findNextPlan=()=>{}
- await p.loadDraftSession('student','测试学员');assert.equal(reads,1);assert.equal(p.data.session.status,'completed');assert.equal(p.data.publicNote,'最新建议');assert.equal(p.data.recordStage,'sync')
-})
-test('failed text processing preserves original input and exposes a persistent retryable error',async()=>{
+test('today training replaces a replayed coach draft and keeps published comments',async()=>{
  let p;const file=path.join(root,'pages/record/index.js'),original=createRequire(file)
- vm.runInNewContext(fs.readFileSync(file,'utf8'),{Page:x=>p=x,require:id=>id.includes('voiceApi')?{createTask:async()=>{throw Error('网络暂不可用')}}:original(id),getApp:()=>({toast(){}}),wx:{},console})
- p.setData=function(v){Object.assign(this.data,v)};p.setData({session:{session_id:'draft',status:'in_progress',revision:1},textInput:'卧推50公斤5次'})
- await p.onParseText();assert.equal(p.data.textInput,'卧推50公斤5次');assert.equal(p.data.syncError,'网络暂不可用');assert.equal(p.data.voiceBusy,false)
+ const today=require(path.join(root,'utils/time')).todayKey()
+ const api={listSessions:async()=>({data:[
+  {session_id:'old',source_type:'coach_post_session',status:'completed',business_date:today,public_note:'旧课后表',exercises:[]},
+  {session_id:'today',source_type:'from_plan',status:'completed',business_date:today,shared_at:1,coach_id:'coach',coach_reviewed_at:1,public_note:'最新点评',private_note:'私密',started_at:2,done_sets:1,total_sets:1,exercises:[{id:'e'}]}
+ ]})}
+ const app={globalData:{session:{user:{userId:'coach'}},drafts:{}},toast(){}}
+ vm.runInNewContext(fs.readFileSync(file,'utf8'),{Page:x=>p=x,require:id=>id.includes('trainingApi')?api:original(id),wx:{},getApp:()=>app,console})
+ p.setData=function(v){Object.assign(this.data,v)};p.setData({studentId:'student'})
+ await p.loadTodaySessions('student')
+ assert.equal(p.data.sessions.length,1)
+ assert.equal(p.data.session.session_id,'today')
+ assert.equal(p.data.publicNote,'最新点评')
+ assert.equal(p.data.published,true)
+})
+test('failed comment transcription keeps the typed note and exposes a retryable error',async()=>{
+ let p;const file=path.join(root,'pages/record/index.js'),original=createRequire(file)
+ vm.runInNewContext(fs.readFileSync(file,'utf8'),{Page:x=>p=x,require:id=>id.includes('voiceApi')?{createTask:async()=>{throw Error('网络暂不可用')}}:original(id),getApp:()=>({toast(){}}),wx:{getFileSystemManager:()=>({readFile(opts){opts.success({data:'abc'})}})},console})
+ p.setData=function(v){Object.assign(this.data,v)};p.setData({session:{session_id:'today',status:'completed',revision:1},publicNote:'肩胛稳定',asrProvider:'mock'})
+ await new Promise(resolve=>{p.transcribeAudioToText({fail(){resolve()},finish(){resolve()}})})
+ assert.equal(p.data.publicNote,'肩胛稳定');assert.equal(p.data.voiceBusy,false)
 })

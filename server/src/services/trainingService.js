@@ -8,6 +8,7 @@ const { makeId: makeIdLib } = require('../lib/ids')
 const planValidation = require('../lib/planValidation')
 const { isOpenOnDate } = require('../lib/planSchedule')
 const { AppError } = require('../lib/errors')
+const { translateName } = require('../lib/exerciseZh')
 const pointsService = require('./pointsService')
 
 const EXERCISE_LIBRARY = [
@@ -120,6 +121,7 @@ function presentSession(s) {
     started_at: s.startedAt,
     ended_at: s.endedAt,
     shared_at: s.sharedAt,
+    coach_reviewed_at: s.coachReviewedAt || null,
     revision: s.revision,
     public_note: s.publicNote || '',
     private_note: s.privateNote || '',
@@ -201,16 +203,30 @@ function libraryItem(idOrName) {
 }
 
 /** 默认下肢模板（用于无计划时开练 / 教练快速录入） */
+const DEFAULT_LOWER_BODY = [
+  { id: 'ad0cf095-4e2f-49f2-b009-16d6dd940c9a', sets: 4, reps: 10, weight: 60 },
+  { id: '45fb1e5c-73ff-4994-ae25-fc0c7ea11c09', sets: 3, reps: 10, weight: 40 },
+  { id: '49926cd9-e848-4b4d-bee0-ac898f4a5cbc', sets: 3, reps: 12, weight: 45 }
+]
+
 function defaultLowerBodyExercises() {
-  return EXERCISE_LIBRARY.slice(0, 3).map((e, idx) => ({
-    id: makeId('pex'),
-    exerciseId: e.id,
-    name: e.name,
-    icon: e.icon,
-    order: idx + 1,
-    loadBasis: 'total',
-    sets: buildSetsFromTarget(e.defaultSets, e.defaultReps, e.defaultWeight, true)
-  }))
+  const exerciseService = require('./exerciseService')
+  return DEFAULT_LOWER_BODY.map((spec, idx) => {
+    const row = exerciseService.publicExerciseById(spec.id)
+    const name = row
+      ? (row.origin === 'free-exercise-db' ? translateName(row.name) : row.name)
+      : spec.id
+    return {
+      id: makeId('pex'),
+      exerciseId: spec.id,
+      name,
+      icon: (row && row.icon) || '🏋️',
+      imageUrl: exerciseService.imageUrlForId(spec.id) || '',
+      order: idx + 1,
+      loadBasis: 'total',
+      sets: buildSetsFromTarget(spec.sets, spec.reps, spec.weight, true)
+    }
+  })
 }
 
 function cloneExercisesForSession(planExercises) {
@@ -598,11 +614,12 @@ function removeExercise(app, sessionId, exerciseId) {
 /**
  * 更新某一 ActualSet（独立重量/次数/状态）
  */
-function updateActualSet(app, sessionId, setId, patch) {
+function updateActualSet(app, sessionId, setId, patch, options) {
   const store = ensureStore(app)
   const s = findSession(store, sessionId)
   if (!s) return Promise.reject({ code: 'NOT_FOUND', message: '训练不存在' })
-  if (!['draft', 'in_progress'].includes(s.status)) {
+  const coachCorrection = !!(options && options.coachCorrection)
+  if (!['draft', 'in_progress'].includes(s.status) && !(coachCorrection && s.status === 'completed')) {
     return Promise.reject({ code: 'INVALID_STATE', message: '已完成会话不可改组' })
   }
   let hit = null
@@ -629,7 +646,7 @@ function updateActualSet(app, sessionId, setId, patch) {
       (hasReps && patch.actualReps !== hit.actualReps) ||
       (patch.setType != null && patch.setType !== hit.setType) ||
       (patch.effort != null && patch.effort !== hit.effort)
-    if (hit.state === 'done' && (changesSet || patch.state === 'skipped')) {
+    if (!coachCorrection && hit.state === 'done' && (changesSet || patch.state === 'skipped')) {
       throw new AppError('INVALID_STATE', '请先撤销完成，再修改本组')
     }
     if ((hasWeight && patch.actualWeight !== null && !validWeight(patch.actualWeight)) ||
@@ -651,6 +668,24 @@ function updateActualSet(app, sessionId, setId, patch) {
   if (patch.effort != null) hit.effort = patch.effort
 
   if (s.status === 'draft') s.status = 'in_progress'
+  s.revision += 1
+  s.updatedAt = time.nowMs()
+  persist(app)
+  return Promise.resolve({ data: presentSession(s), request_id: makeId('req') })
+}
+
+function publishCoachReview(app, sessionId, { publicNote, privateNote, coachId }) {
+  const store = ensureStore(app)
+  const s = findSession(store, sessionId)
+  if (!s) return Promise.reject({ code: 'NOT_FOUND', message: '训练不存在' })
+  if (s.sourceType === 'coach_post_session') {
+    return Promise.reject({ code: 'INVALID_STATE', message: '请基于学员当天训练发布点评' })
+  }
+  if (publicNote != null) s.publicNote = String(publicNote)
+  if (privateNote != null) s.privateNote = String(privateNote)
+  s.coachId = coachId || s.coachId
+  s.sharedAt = time.nowMs()
+  s.coachReviewedAt = time.nowMs()
   s.revision += 1
   s.updatedAt = time.nowMs()
   persist(app)
@@ -1259,6 +1294,7 @@ module.exports = {
   addExercise,
   removeExercise,
   updateActualSet,
+  publishCoachReview,
   parseTextToExercises,
   mergeParsedSegments,
   finalizeSession,

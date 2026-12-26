@@ -59,10 +59,11 @@
   <view class="card menu" wx:if="{{role === 'student'}}" bindtap="goFriends">朋友训练</view>
   <view class="head"><view class="head-title">外观</view></view>
   <view class="card">
-    <view class="skin-switch {{skin === 'dark' ? 'skin-switch-dark' : ''}}">
+    <view class="skin-switch {{skin === 'dark' ? 'skin-switch-dark' : ''}} {{skin === 'rose' ? 'skin-switch-rose' : ''}}">
       <view class="skin-thumb"></view>
-      <button class="skin-option {{skin === 'light' ? 'skin-option-on' : ''}}" bindtap="onSkinChange" data-skin="light">白色</button>
-      <button class="skin-option {{skin === 'dark' ? 'skin-option-on' : ''}}" bindtap="onSkinChange" data-skin="dark">黑色</button>
+      <button class="skin-option {{skin === 'light' ? 'skin-option-on' : ''}}" bindtap="onSkinChange" data-skin="light">白金</button>
+      <button class="skin-option {{skin === 'dark' ? 'skin-option-on' : ''}}" bindtap="onSkinChange" data-skin="dark">黑金</button>
+      <button class="skin-option {{skin === 'rose' ? 'skin-option-on' : ''}}" bindtap="onSkinChange" data-skin="rose">玫瑰金</button>
     </view>
     <view class="motion-row">
       <view class="motion-copy">

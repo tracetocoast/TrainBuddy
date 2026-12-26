@@ -1,3 +1,6 @@
 @import "styles/tokens.wxss";
 @import "styles/base.wxss";
 @import "styles/field-notes.wxss";
+/* 黑色 / 玫瑰金皮肤须在所有页面可用；类名重复一次提高优先级，压过页面级引入的同名变量 */
+@import "styles/skin-dark.wxss";
+@import "styles/skin-rose.wxss";

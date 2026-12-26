@@ -7,10 +7,15 @@ test('schedule demo writes require development and explicit query; release canno
 test('posture deep link selects standalone mode while ordinary AI page retains carousel',()=>{
  const p=page('ai');p.onLoad({tool:'posture'});assert.equal(p.data.directPosture,true);assert.equal(p.data.toolSwiperCurrent,1);p.onLoad({});assert.equal(p.data.directPosture,false)
 })
-test('candidate editing stays open for multi-digit entry and invalid counts remain unconfirmed',()=>{
- const p=page('record');p.setData({segments:[{segment_id:'s',set_count:null,candidate_reps_per_set:5,display_name:'卧推'}]});
- for(const value of ['1','12']){p.onSegPatch({currentTarget:{dataset:{sid:'s',f:'set_count'}},detail:{value}});assert.equal(p.data.segments[0].editing,true);assert.equal(p.data.segments[0].set_count,Number(value))}
- p.onSegPatch({currentTarget:{dataset:{sid:'s',f:'set_count'}},detail:{value:'1.5'}});assert.equal(p.data.segments[0].set_count,null);assert.equal(p.data.segments[0].requires_confirmation,true)
+test('coach corrections keep multi-digit weight and reject invalid reps',async()=>{
+ const writes=[]
+ const p=page('record',{}, {'../../services/trainingApi':{updateActualSet:(app,sessionId,setId,patch)=>{writes.push({sessionId,setId,patch});return Promise.resolve({data:{session_id:sessionId}})}}})
+ p.setData({session:{session_id:'today',status:'completed'},sessions:[{session_id:'today'}]})
+ p.onSetField({currentTarget:{dataset:{sid:'set1',session:'today',field:'actualWeight'}},detail:{value:'12.5'}})
+ await p.flushWrites()
+ p.onSetField({currentTarget:{dataset:{sid:'set1',session:'today',field:'actualReps'}},detail:{value:'1.5'}})
+ assert.equal(writes.length,1)
+ assert.equal(writes[0].patch.actualWeight,12.5)
 })
 test('student training responses cannot overwrite a newly selected student',async()=>{
  let resolve;const p=page('student-profile',{}, {'../../services/trainingApi':{listSessions:()=>new Promise(r=>resolve=r)}});p.setData({studentId:'a'});const request=p.reloadTraining();p.setData({studentId:'b',trainingHistory:[{title:'B'}]});resolve({data:[{title:'A'}]});await request;assert.equal(p.data.trainingHistory[0].title,'B')

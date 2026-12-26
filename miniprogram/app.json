@@ -34,10 +34,10 @@
     "pages/training-report/index"
   ],
   "window": {
-    "navigationBarBackgroundColor": "#fafbf7",
+    "navigationBarBackgroundColor": "#ffffff",
     "navigationBarTitleText": "练搭子",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#fafbf7",
+    "backgroundColor": "#ffffff",
     "backgroundTextStyle": "dark"
   },
   "style": "v2",

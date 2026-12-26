@@ -37,13 +37,14 @@ Page({
   },
 
   /**
-   * V1.5：切换白色/黑色皮肤。
+   * 切换白金 / 黑金 / 玫瑰金皮肤。
    * 动效参考 Web View Transitions 的 circle-blur 变体，用圆形扩散遮罩模拟：
    * 新皮肤底色圆从点击处扩散（带 blur 软边）→ 盖住全屏前一刻真正换肤 → 遮罩淡出。
    */
   onSkinChange(e) {
     if (this._revealBusy) return
-    const target = e.currentTarget.dataset.skin === 'dark' ? 'dark' : 'light'
+    const requested = e.currentTarget.dataset.skin
+    const target = requested === 'dark' || requested === 'rose' ? requested : 'light'
     if (target === theme.getSkin()) {
       this.setData({ skin: target })
       return
@@ -77,7 +78,7 @@ Page({
       revealX: cx,
       revealY: cy,
       // 半透明底色：扩散时透出旧页面，过渡更柔和（透明度可调）
-      revealBg: target === 'dark' ? 'rgba(15, 21, 18, 0.55)' : 'rgba(250, 251, 247, 0.55)',
+      revealBg: target === 'dark' ? 'rgba(15, 21, 18, 0.55)' : target === 'rose' ? 'rgba(255, 246, 246, 0.55)' : 'rgba(250, 251, 247, 0.55)',
       revealScale: revealScale
     })
     setTimeout(() => {

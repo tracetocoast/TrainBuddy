@@ -43,11 +43,12 @@ test('field saves serialize and newer value for the same field is not discarded'
  await Promise.resolve();p.queueWrite('weight',async()=>{order.push(55);return {data:{revision:2}}});release()
  assert.equal(await first,true);assert.deepEqual(order,[50,55]);assert.equal(p.data.session.revision,2)
 })
-test('local entry drafts are scoped to coach, student and session, and completed records are not overwritten',()=>{
- const {p,app}=page();p.setData({studentId:'student',session:{session_id:'one',status:'in_progress'},textInput:'卧推'})
- p.saveLocalDraft();assert.equal(app.globalData.drafts['coach-entry:coach:student:one'].textInput,'卧推')
- p.setData({session:{session_id:'two',status:'completed'},textInput:'不应保存'});p.saveLocalDraft()
- assert.equal(app.globalData.drafts['coach-entry:coach:student:two'],undefined)
+test('local review drafts are scoped to coach, student and session, including completed training',()=>{
+ const {p,app}=page();p.setData({studentId:'student',session:{session_id:'one',status:'completed'},publicNote:'肩胛稳定'})
+ p.saveLocalDraft();assert.equal(app.globalData.drafts['coach-review:coach:student:one'].publicNote,'肩胛稳定')
+ p.setData({session:{session_id:'two',status:'completed'},publicNote:'另一次'});p.saveLocalDraft()
+ assert.equal(app.globalData.drafts['coach-review:coach:student:one'].publicNote,'肩胛稳定')
+ assert.equal(app.globalData.drafts['coach-review:coach:student:two'].publicNote,'另一次')
 })
 test('sync checks the currently focused field even before blur and rejects incomplete input',()=>{
  const {p}=page();let commits=0

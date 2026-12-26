@@ -47,6 +47,31 @@ test('pick mode toggles cards and confirms selected exercises back to the editor
   page.getOpenerEventChannel=()=>({emit(name,payload){events.push([name,payload])}})
   page.onConfirmPick();assert.equal(events[0][0],'selectExercises');assert.equal(events[0][1][0].id,'b');assert.equal(events[1],'back')
 })
+test('workout picker shortcuts skip outdated preset library exercises', async () => {
+  const catalogId = 'e4d86b2d-78c5-48f6-8666-979eaed8d42f'
+  const { page } = setup({
+    listSessions: async () => ({
+      data: [{
+        session_id: 's1',
+        student_id: 'u',
+        status: 'completed',
+        business_date: '2026-12-20',
+        ended_at: 1,
+        exercises: [
+          { exerciseId: 'squat', name: '杠铃深蹲', sets: [{ state: 'done' }] },
+          { exerciseId: 'hip_thrust', name: '臀推', sets: [{ state: 'done' }] },
+          { exerciseId: catalogId, name: '蝴蝶机夹胸', sets: [{ state: 'done' }] }
+        ]
+      }]
+    })
+  })
+  page.onLoad({ pick: '1', target: 'workout' })
+  page.onShow()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(page.data.shortcuts.length, 1)
+  assert.equal(page.data.shortcuts[0].id, catalogId)
+  assert.equal(page.data.shortcuts[0].name, '蝴蝶机夹胸')
+})
 test('visible section determines sidebar highlight in both scrolling directions',()=>{
  let top=-400;const query={select(){return this},selectAll(){return this},boundingClientRect(){return this},exec(cb){cb([{top:100,bottom:600},[{top,bottom:300},{top:top+500,bottom:1000}]])}}
  const {page}=setup({}, {createSelectorQuery:()=>query});page.setData({bodyPart:'chest',activeBodyPart:'back',sectionHistory:[{key:'back'}],filters:{body_parts:[{value:'back'},{value:'chest'}]}})

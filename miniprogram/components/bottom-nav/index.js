@@ -1,4 +1,5 @@
 const icons = require('../../assets/navigation-icons')
+const roseIcons = require('../../assets/navigation-icons-rose')
 const coachIcons = require('../../assets/coach-icons')
 const theme = require('../../utils/theme')
 const NAV = {
@@ -44,8 +45,12 @@ Component({
     refresh() {
       const app = getApp()
       const role = (app && app.globalData && app.globalData.role) || 'student'
-      const activeIcons = role === 'coach' ? coachIcons.bronze : icons.active
-      this.setData({ role, items: NAV[role] || NAV.student, activeIcons })
+      const rose = theme.getSkin() === 'rose'
+      const navIcons = rose ? roseIcons : icons
+      const activeIcons = rose
+        ? (role === 'coach' ? coachIcons.rose : roseIcons.active)
+        : (role === 'coach' ? coachIcons.bronze : icons.active)
+      this.setData({ role, items: NAV[role] || NAV.student, icons: navIcons, activeIcons })
     },
 
     onSwitch(e) {

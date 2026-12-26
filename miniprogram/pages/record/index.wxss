@@ -54,12 +54,12 @@
 .quick-btn { margin:0; min-height:44px; }
 .seg-row { display:flex; align-items:flex-start; flex-wrap:wrap; gap:16rpx; padding:24rpx 0; border-bottom:1rpx solid var(--line); }
 .seg-row > .grow { flex-basis:260rpx; }
-.aset { margin:0; padding:12rpx 0; border-bottom:1rpx solid var(--line); }
+.aset { margin:0; padding:0; border-bottom:1rpx solid var(--line); }
 .aset-done { background:var(--fn-done-paper); }
-.aset-line { display:grid; grid-template-columns:28rpx minmax(0,1fr) minmax(0,1fr) 80rpx; align-items:end; gap:8rpx; }
+.aset-line { display:grid; grid-template-columns:44rpx minmax(0,1.2fr) minmax(0,1fr) 72rpx; align-items:center; gap:8rpx; }
 .aset-line > .link { grid-column:2 / -1; justify-self:end; min-height:44px; font-size:22rpx; }
-.aset-no { min-width:36rpx; padding-bottom:24rpx; font-size:23rpx; font-weight:600; color:var(--muted); }
-.mini-field { box-sizing:border-box; width:110rpx; height:88rpx; min-height:44px; padding:0 10rpx; border:1rpx solid transparent; border-radius:0; background:transparent; color:var(--ink); font-size:30rpx; font-weight:600; font-variant-numeric:tabular-nums; text-align:center; }
+.aset-no { min-width:36rpx; padding-bottom:0; font-size:22rpx; font-weight:600; color:var(--muted); text-align:center; }
+.mini-field { box-sizing:border-box; width:110rpx; height:64rpx; min-height:32px; padding:0 8rpx; border:1rpx solid var(--line); border-radius:8rpx; background:var(--surface); color:var(--ink); font-size:28rpx; font-weight:600; font-variant-numeric:tabular-nums; text-align:center; }
 .record-number { flex:1; min-width:0; }
 .record-number > text { display:block; margin-bottom:6rpx; color:var(--muted); font-size:20rpx; }
 .record-number .mini-field { width:100%; }
@@ -75,15 +75,28 @@
 .candidate-field { flex:1 1 180rpx; min-width:0; }
 .candidate-field:first-child { flex-basis:100%; }
 .candidate-field > text { display:block; margin-bottom:8rpx; color:var(--muted); font-size:24rpx; }
-@media (max-width:340px) { .aset { padding:10rpx; } .aset-line { gap:8rpx; } .aset-no { min-width:28rpx; } .aset-line .primary { padding:12rpx 8rpx; } }
+@media (max-width:340px) { .aset { padding:0; } .aset-line, .set-head { gap:6rpx; grid-template-columns:36rpx minmax(0,1.2fr) minmax(0,1fr) 64rpx; } .aset-no { min-width:28rpx; } .aset-line .primary { padding:12rpx 8rpx; } }
 /* V1.23 two-view report layout */
 .student-picker { margin:20rpx 0; padding:0; background:transparent; }
 .student-result { width:100%; text-align:left; min-height:44px; border-bottom:1rpx solid var(--line); }
 .report-tools { display:flex; flex-wrap:wrap; gap:12rpx; margin:28rpx 0; }
 .report-tools .secondary { flex:1; min-height:44px; }
-.record-section .exercise { border:0; border-top:1rpx solid var(--line); border-radius:0; padding:28rpx 0; margin:0; background:transparent; }
-
+.record-section .head.record-head { margin: 20rpx 0 8rpx; }
+.record-section .exercise { border:0; border-top:1rpx solid var(--line); border-radius:0; padding:12rpx 0 4rpx; margin:0; background:transparent; }
+.exercise-head { display:flex; align-items:baseline; justify-content:space-between; gap:12rpx; }
+.exercise-name { flex:1; min-width:0; font-size:27rpx; font-weight:650; line-height:1.35; }
+.exercise-count { flex-shrink:0; color:var(--muted); font-size:22rpx; }
+.set-head { display:grid; grid-template-columns:44rpx minmax(0,1.2fr) minmax(0,1fr) 72rpx; align-items:center; gap:8rpx; padding:8rpx 0 4rpx; color:var(--muted); font-size:20rpx; }
+.set-head text:nth-child(2),
+.set-head text:nth-child(3) { text-align:center; }
+.record-section .aset-line .mini-field { width:100%; height:64rpx; min-height:32px; line-height:64rpx; }
 .record-section .mini-field { font-variant-numeric:tabular-nums; }
+.session-block { margin-bottom: 4rpx; }
+.session-meta { margin: 4rpx 0 0; color:var(--muted); font-size:22rpx; }
+.set-state { justify-self: end; color: var(--muted); font-size: 20rpx; text-align:right; }
+.set-state.is-done { color: var(--deep-green); }
+.empty-session { padding: 8rpx 0 12rpx; color:var(--muted); font-size:22rpx; }
+.plan-link { display: block; margin: 20rpx auto 8rpx; text-align: center; }
 
 
 .draft-title { font-size:60rpx; margin:28rpx 0 20rpx; }

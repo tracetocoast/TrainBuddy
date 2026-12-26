@@ -24,7 +24,7 @@ async function createTask(state, app, sessionId, actor, body) {
   const sessRes = await trainingService.getSession(app, sessionId)
   const session = sessRes.data
   if (!session) throw new AppError('NOT_FOUND', '训练不存在')
-  if (session.status === 'completed') {
+  if (session.status === 'completed' && session.source_type === 'coach_post_session') {
     throw new AppError('INVALID_STATE', '已同步记录请走修订')
   }
 
