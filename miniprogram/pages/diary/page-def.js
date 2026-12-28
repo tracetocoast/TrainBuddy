@@ -1,6 +1,7 @@
 const { requireLogin } = require('../../utils/guard')
 const diaryApi = require('../../services/diaryApi')
 const time = require('../../utils/time')
+const diaryRange = require('../../utils/diaryRange')
 const interaction = require('../../utils/interaction')
 
 const MEAL_LABEL = {
@@ -55,6 +56,8 @@ module.exports = {
   data: {
     dateList: [],
     localDate: '',
+    dateMin: '',
+    dateMax: '',
     reduced: false,
     waterTargetMl: WATER_TARGET_ML,
     view: {
@@ -104,7 +107,7 @@ module.exports = {
 
   onLoad(query) {
     if (query && /^\d{4}-\d{2}-\d{2}$/.test(query.date || '')) {
-      this.setData({ localDate: query.date })
+      this.setData({ localDate: diaryRange.clampViewDate(query.date) })
     }
   },
 
@@ -127,7 +130,9 @@ module.exports = {
     this.setData({
       reduced: interaction.reducedMotion(),
       dateList: keys.map((k) => time.formatDateLabel(k)),
-      localDate: this.data.localDate || today
+      dateMin: diaryRange.viewStart(today),
+      dateMax: today,
+      localDate: diaryRange.clampViewDate(this.data.localDate || today, today)
     })
     this.reload({ resetPanel: !this._loadedOnce })
     this._loadedOnce = true
@@ -327,8 +332,12 @@ module.exports = {
     this.setData({ openPanel: next })
   },
 
+  onDateChange(e) {
+    this.onPickDate({ currentTarget: { dataset: { key: e.detail.value } } })
+  },
+
   onPickDate(e) {
-    const key = e.currentTarget.dataset.key
+    const key = diaryRange.clampViewDate(e.currentTarget.dataset.key)
     if (!key || key === this.data.localDate) return
     this.setData({
       localDate: key,

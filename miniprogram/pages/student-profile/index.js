@@ -3,6 +3,7 @@ const { canCoachReadStudent } = require('../../utils/permission')
 const diaryApi = require('../../services/diaryApi')
 const bindingApi = require('../../services/bindingApi')
 const time = require('../../utils/time')
+const diaryRange = require('../../utils/diaryRange')
 const trainingApi = require('../../services/trainingApi')
 
 const MEAL_LABEL = {
@@ -35,6 +36,7 @@ Page({
     dateList: [],
     localDate: '',
     today: '',
+    dateMin: '',
     shared: {
       visible: {},
       hiddenReasons: {},
@@ -95,7 +97,10 @@ Page({
           })
         ),
         today,
-        localDate: this.data.localDate || today
+        dateMin: diaryRange.retainStart(today),
+        localDate: this.data.localDate && this.data.localDate >= diaryRange.retainStart(today) && this.data.localDate <= today
+          ? this.data.localDate
+          : today
       })
       this.reload()
       this.reloadTraining()
@@ -242,8 +247,11 @@ Page({
 
   onPickDate(e) {
     if (this.data.sendingFeedback) return
-    const key = e.currentTarget.dataset.key
     const today = this.data.today
+    const min = this.data.dateMin || diaryRange.retainStart(today)
+    let key = e.currentTarget.dataset.key
+    if (!key || key > today) key = today
+    if (key < min) key = min
     this.setData({
       localDate: key,
       feedbackText: '',

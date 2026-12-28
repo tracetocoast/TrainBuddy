@@ -3,6 +3,7 @@ const os = require('os')
 const fs = require('fs')
 const http = require('http')
 const { createApp } = require('../src/app')
+const { attachLiveVoice } = require('../src/services/voice/liveVoiceServer')
 const { MemoryStore } = require('../src/store/memoryStore')
 const { seed } = require('../src/seed')
 const time = require('../src/lib/time')
@@ -18,6 +19,7 @@ function createTestApp() {
   seed(store)
   const app = createApp({ store })
   const server = http.createServer(app)
+  const liveWss = attachLiveVoice(server, () => app.locals.store)
   let port
   const ready = new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
@@ -98,6 +100,7 @@ function createTestApp() {
 
   function cleanup() {
     return new Promise((resolve) => {
+      try { liveWss.close() } catch (_) {}
       server.close(() => {
         try {
           fs.unlinkSync(file)
@@ -107,7 +110,7 @@ function createTestApp() {
     })
   }
 
-  return { app, store, request, login, findOpenSlot, bindStudent, cleanup, time, config }
+  return { app, store, server, request, login, findOpenSlot, bindStudent, cleanup, time, config, ready, getPort: () => port }
 }
 
 module.exports = { createTestApp, time, config }

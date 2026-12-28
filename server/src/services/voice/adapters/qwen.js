@@ -63,7 +63,7 @@ function audioMime(format) {
   return 'audio/mpeg'
 }
 
-async function transcribe({ audioBase64, mediaUrl, demoPhrase, locale }) {
+async function transcribe({ audioBase64, mediaUrl, demoPhrase, locale, format: formatHint, sampleRate: sampleRateHint }) {
   const key = apiKey()
   if (!key) {
     const err = new Error(
@@ -93,8 +93,8 @@ async function transcribe({ audioBase64, mediaUrl, demoPhrase, locale }) {
     throw err
   }
 
-  const format = (process.env.QWEN_ASR_FORMAT || 'mp3').toLowerCase()
-  const sampleRate = Number(process.env.QWEN_ASR_SAMPLE_RATE || 16000)
+  const format = String(formatHint || process.env.QWEN_ASR_FORMAT || 'mp3').toLowerCase()
+  const sampleRate = Number(sampleRateHint || process.env.QWEN_ASR_SAMPLE_RATE || 16000)
   const modeHint = resolveMode(process.env.QWEN_ASR_MODEL || DEFAULT_STREAM_MODEL)
   const model = resolveModel(modeHint)
   const mode = resolveMode(model)
@@ -406,6 +406,197 @@ function transcribeStreaming({ key, model, audioBase64, format, sampleRate }) {
   })
 }
 
+function liveText(sentences) {
+  return [...sentences.values()].join('').trim()
+}
+
+function createLiveSession(hooks) {
+  const h = hooks || {}
+  const key = apiKey()
+  if (!key) {
+    const err = new Error('Qwen ASR 未配置：请设置 QWEN_ASR_API_KEY 或 DASHSCOPE_API_KEY')
+    err.code = 'ASR_NOT_CONFIGURED'
+    err.retryable = false
+    throw err
+  }
+
+  const url = (process.env.QWEN_ASR_WS_URL || DEFAULT_WS_URL).trim()
+  const model = resolveModel('streaming')
+  const sampleRate = Number(process.env.QWEN_ASR_LIVE_SAMPLE_RATE || 16000)
+  const format = String(process.env.QWEN_ASR_LIVE_FORMAT || 'pcm').toLowerCase()
+  const taskId = randomUUID().replace(/-/g, '').slice(0, 32)
+  const timeoutMs = Number(process.env.QWEN_ASR_LIVE_TIMEOUT_MS || 90000)
+  const sentences = new Map()
+  const pending = []
+  let settled = false
+  let taskStarted = false
+  let finishing = false
+  let ws = null
+  let finishResolve = null
+  let finishReject = null
+  let finishTimer = null
+
+  const fail = (code, message, retryable) => {
+    if (settled) return
+    settled = true
+    clearTimeout(timer)
+    if (finishTimer) clearTimeout(finishTimer)
+    try { if (ws) ws.close() } catch (_) {}
+    const err = new Error(message)
+    err.code = code
+    err.retryable = !!retryable
+    if (finishReject) finishReject(err)
+    if (h.onError) h.onError(err)
+  }
+
+  const done = (text) => {
+    if (settled) return
+    settled = true
+    clearTimeout(timer)
+    if (finishTimer) clearTimeout(finishTimer)
+    try { if (ws) ws.close() } catch (_) {}
+    const value = String(text || '').trim()
+    if (finishResolve) finishResolve(value)
+    if (h.onFinal) h.onFinal(value)
+  }
+
+  const timer = setTimeout(() => {
+    fail('ASR_TIMEOUT', 'Qwen ASR 实时识别超时', true)
+  }, timeoutMs)
+
+  const ready = new Promise((resolve, reject) => {
+    ws = new WebSocket(url, { headers: { Authorization: 'Bearer ' + key } })
+    ws.on('open', () => {
+      ws.send(JSON.stringify({
+        header: { action: 'run-task', task_id: taskId, streaming: 'duplex' },
+        payload: {
+          task_group: 'audio',
+          task: 'asr',
+          function: 'recognition',
+          model,
+          parameters: {
+            sample_rate: sampleRate,
+            format,
+            ...(String(model).includes('3.1')
+              ? { vad_model: process.env.QWEN_ASR_VAD_MODEL || 'near_meeting_16k' }
+              : {})
+          },
+          input: {}
+        }
+      }))
+    })
+    ws.on('message', (data) => {
+      let message
+      try { message = JSON.parse(data.toString()) } catch { return }
+      const event = message.header && message.header.event
+      if (event === 'task-started') {
+        taskStarted = true
+        while (pending.length && ws.readyState === WebSocket.OPEN) ws.send(pending.shift())
+        resolve()
+        return
+      }
+      if (event === 'result-generated') {
+        const sentence = (message.payload && message.payload.output && message.payload.output.sentence) || {}
+        if (sentence.heartbeat) return
+        const sid = sentence.sentence_id != null ? String(sentence.sentence_id) : '0'
+        const text = sentence.text || sentence.stash || ''
+        if (text) sentences.set(sid, text)
+        if (h.onPartial) h.onPartial(liveText(sentences))
+        return
+      }
+      if (event === 'task-finished') {
+        done(liveText(sentences))
+        return
+      }
+      if (event === 'task-failed') {
+        const msg = (message.header && (message.header.error_message || message.header.error_code)) || 'task-failed'
+        const err = new Error('Qwen ASR: ' + msg)
+        err.code = 'ASR_FAILED'
+        reject(err)
+        fail('ASR_FAILED', err.message, false)
+      }
+    })
+    ws.on('error', (e) => {
+      const err = new Error('Qwen ASR WebSocket: ' + (e.message || e))
+      err.code = 'ASR_FAILED'
+      err.retryable = true
+      if (!taskStarted) reject(err)
+      fail('ASR_FAILED', err.message, true)
+    })
+    ws.on('close', () => {
+      if (settled) return
+      if (!taskStarted) {
+        const err = new Error('Qwen ASR：连接关闭且任务未启动（检查密钥／WS URL）')
+        err.code = 'ASR_FAILED'
+        reject(err)
+        fail('ASR_FAILED', err.message, false)
+        return
+      }
+      const text = liveText(sentences)
+      if (text) done(text)
+      else fail('ASR_FAILED', 'Qwen ASR：连接关闭且无识别结果', true)
+    })
+  })
+
+  function pushAudio(chunk) {
+    if (settled || finishing || !chunk || !chunk.length) return
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+    if (!taskStarted || !ws || ws.readyState !== WebSocket.OPEN) {
+      pending.push(buf)
+      return
+    }
+    ws.send(buf)
+  }
+
+  function finish() {
+    if (settled) return Promise.resolve(liveText(sentences))
+    if (finishing && finishResolve) {
+      return new Promise((resolve, reject) => {
+        const prevResolve = finishResolve
+        const prevReject = finishReject
+        finishResolve = (text) => { prevResolve(text); resolve(text) }
+        finishReject = (err) => { prevReject(err); reject(err) }
+      })
+    }
+    finishing = true
+    return ready.then(() => new Promise((resolve, reject) => {
+      finishResolve = resolve
+      finishReject = reject
+      const sendFinish = () => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+          const text = liveText(sentences)
+          if (text) done(text)
+          else fail('ASR_FAILED', 'Qwen ASR：结束时连接已断开', true)
+          return
+        }
+        while (pending.length) ws.send(pending.shift())
+        ws.send(JSON.stringify({
+          header: { action: 'finish-task', task_id: taskId, streaming: 'duplex' },
+          payload: { input: {} }
+        }))
+        if (finishTimer) clearTimeout(finishTimer)
+        finishTimer = setTimeout(() => done(liveText(sentences)), 2500)
+      }
+      if (pending.length) setTimeout(sendFinish, 40)
+      else sendFinish()
+    }))
+  }
+
+  function close() {
+    if (settled) return
+    if (taskStarted) {
+      finish().catch(() => {})
+      return
+    }
+    settled = true
+    clearTimeout(timer)
+    if (finishTimer) clearTimeout(finishTimer)
+    try { if (ws) ws.close() } catch (_) {}
+  }
+
+  return { ready, pushAudio, finish, close }
+}
+
 function sendAudioChunks(ws, buffer, chunkSize, delayMs) {
   return new Promise((resolve, reject) => {
     let offset = 0
@@ -430,6 +621,7 @@ function sendAudioChunks(ws, buffer, chunkSize, delayMs) {
 module.exports = {
   name: 'qwen',
   transcribe,
+  createLiveSession,
   // 测试用
   _normalizeModelName: normalizeModelName,
   _extractHttpText: extractHttpText

@@ -15,7 +15,7 @@
       <view class="space-empty" wx:if="{{!sessions.length}}">还没有课后反馈<view>上课后，教练确认同步的训练表和建议会显示在这里。</view></view>
     </block>
     <block wx:elif="{{tab === 'meal'}}">
-      <view class="meal-toolbar"><picker mode="date" value="{{localDate}}" end="{{today}}" bindchange="onDate"><view class="date-picker">{{localDate}}⌄</view></picker><button class="link" bindtap="goDiary">记录饮食 ›</button></view>
+      <view class="meal-toolbar"><picker mode="date" start="{{dateMin}}" end="{{today}}" value="{{localDate}}" bindchange="onDate"><view class="date-picker">{{localDate}}⌄</view></picker><button class="link" bindtap="goDiary">记录饮食 ›</button></view>
       <view class="share-status"><view>{{day.shares.meal ? '当日饮食已共享' : '当日饮食尚未共享'}}<view class="sub">{{binding.scopes.meal ? '只共享你选择的日期，支持随时撤回。' : '饮食授权未开启，教练暂时无法查看。'}}</view></view><button class="link" wx:if="{{!binding.scopes.meal}}" bindtap="goPrivacy">管理授权 ›</button></view>
       <view class="meal-card" wx:for="{{day.meals}}" wx:key="id"><text class="meal-label">{{item.label}}</text><view class="meal-food">{{item.foodText}}</view><view class="sub" wx:if="{{item.portionText}}">{{item.portionText}}</view></view>
       <view class="space-empty" wx:if="{{!day.meals.length}}">当天还没有饮食记录<view>先记录吃了什么，再共享给教练点评。</view></view>

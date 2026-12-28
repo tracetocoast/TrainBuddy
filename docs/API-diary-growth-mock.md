@@ -21,7 +21,7 @@
 
 | 方法 | 说明 |
 | --- | --- |
-| `getDailyView` | 学员当日聚合视图 |
+| `getDailyView` | 学员当日聚合视图；学员可读近 1 年，超过 30 天 `canEdit` 为 false |
 | `setRestDay` | 休息打卡；未来日拒绝；超 30 天补录窗口拒绝 |
 | `addMeal` / `deleteMeal` | 饮食；软删 |
 | `addWater` | 分次累加毫升，避免与总量双计 |

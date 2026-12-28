@@ -68,6 +68,14 @@ function addDays(dateKey, n) {
   return shanghaiDateKey(ms)
 }
 
+function addYears(dateKey, n) {
+  const d = parseDateKey(dateKey)
+  if (!d) return dateKey
+  const y = d.y + n
+  const lastDay = new Date(Date.UTC(y, d.m, 0)).getUTCDate()
+  return y + '-' + pad(d.m) + '-' + pad(Math.min(d.day, lastDay))
+}
+
 function todayKey() {
   return shanghaiDateKey(nowMs())
 }
@@ -103,6 +111,7 @@ module.exports = {
   formatHm,
   formatDateLabel,
   addDays,
+  addYears,
   todayKey,
   overlaps,
   isoShanghai,

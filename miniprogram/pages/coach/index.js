@@ -3,6 +3,7 @@ const bindingApi = require('../../services/bindingApi')
 const trainingApi = require('../../services/trainingApi')
 const diaryApi = require('../../services/diaryApi')
 const time = require('../../utils/time')
+const diaryRange = require('../../utils/diaryRange')
 
 const mealLabel = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐', snack: '加餐' }
 
@@ -10,12 +11,17 @@ Page({
   data: {
     loading: true, error: '', binding: null, tab: 'training',
     tabs: [{ key: 'training', label: '训练报告' }, { key: 'meal', label: '饮食点评' }, { key: 'booking', label: '约课' }],
-    sessions: [], expandedId: '', localDate: '', today: '', day: { meals: [], shares: {} }, feedbacks: [], busy: false
+    sessions: [], expandedId: '', localDate: '', today: '', dateMin: '', day: { meals: [], shares: {} }, feedbacks: [], busy: false
   },
   onShow() {
     if (!requireLogin(this)) return
     if (getApp().globalData.role === 'coach') { wx.redirectTo({ url: '/pages/booking/index' }); return }
-    if (!this.data.localDate) this.setData({ localDate: time.todayKey(), today: time.todayKey() })
+    const today = time.todayKey()
+    this.setData({
+      today,
+      dateMin: diaryRange.viewStart(today),
+      localDate: diaryRange.clampViewDate(this.data.localDate || today, today)
+    })
     this.reload()
   },
   onHide() { this.requestSequence = (this.requestSequence || 0) + 1 },
@@ -58,7 +64,7 @@ Page({
   onTab(e) { this.setData({ tab: e.currentTarget.dataset.tab }) },
   goReport(e) { wx.navigateTo({url:'/pages/training-report/index?id='+encodeURIComponent(e.currentTarget.dataset.id)}) },
   onExpand(e) { const id = e.currentTarget.dataset.id; this.setData({ expandedId: this.data.expandedId === id ? '' : id }) },
-  onDate(e) { this.setData({ localDate: e.detail.value }); this.reload() },
+  onDate(e) { this.setData({ localDate: diaryRange.clampViewDate(e.detail.value) }); this.reload() },
   goBind() { wx.navigateTo({ url: '/pages/bind/index' }) },
   goPrivacy() { wx.navigateTo({ url: '/pages/privacy/index' }) },
   goDiary() { wx.navigateTo({ url: '/pages/diary/index?date=' + this.data.localDate }) },

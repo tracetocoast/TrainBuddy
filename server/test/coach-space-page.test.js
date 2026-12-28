@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
 const time = require('../../miniprogram/utils/time')
+const diaryRange = require('../../miniprogram/utils/diaryRange')
 
 function setup() {
   let page
@@ -22,7 +23,7 @@ function setup() {
   ] }) }
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../miniprogram/pages/coach/index.js'), 'utf8'), {
     Page: value => { page = value }, getApp: () => app, wx: {},
-    require: id => id.includes('guard') ? { requireLogin: () => true } : id.includes('bindingApi') ? { refreshMe: async () => ({ primaryBinding: binding }) } : id.includes('trainingApi') ? training : id.includes('diaryApi') ? diary : time
+    require: id => id.includes('guard') ? { requireLogin: () => true } : id.includes('bindingApi') ? { refreshMe: async () => ({ primaryBinding: binding }) } : id.includes('trainingApi') ? training : id.includes('diaryApi') ? diary : id.includes('diaryRange') ? diaryRange : time
   })
   page.setData = patch => Object.assign(page.data, patch)
   page.setData({ localDate: '2026-10-22' })

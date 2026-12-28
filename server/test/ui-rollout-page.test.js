@@ -234,8 +234,9 @@ test('coach review serializes corrections and publishes the saved session',async
     async updateActualSet(){writes++;return {data:{...initial,revision:1+writes}}},
     async publishCoachReview(){reviews++;return {data:{...initial,public_note:'注意肩胛',shared_at:2,coach_id:'coach',coach_reviewed_at:2}}}
   }
-  const dialog={confirm(){return Promise.resolve({confirm:true})},alert(){return Promise.resolve({confirm:true})}}
-  const load=(id)=>id.endsWith('trainingApi')?api:id.endsWith('dialog')?dialog:id.endsWith('speechComposer')?{createSpeechComposer(){return{}},MOCK_DEMO:{}}:id.endsWith('interaction')?{reducedMotion(){return false}}:id.endsWith('time')?{todayKey(){return '2026-12-20'}}:{}
+  let confirms=0
+  const dialog={confirm(){confirms++;return Promise.resolve({confirm:confirms>1})},alert(){return Promise.resolve({confirm:true})}}
+  const load=(id)=>id.endsWith('trainingApi')?api:id.endsWith('dialog')?dialog:id.endsWith('speechComposer')?{createSpeechComposer(){return{}},MOCK_DEMO:{}}:id.endsWith('interaction')?{reducedMotion(){return false}}:id.endsWith('time')?{todayKey(){return '2026-12-20'}}:id.endsWith('voiceApi')?{parseText:async()=>({data:{session_summary:'总结'}})}:{}
   vm.runInNewContext(fs.readFileSync(path.join(root,'pages/record/index.js'),'utf8'),{Page:p=>{page=p},require:load,getApp:()=>({toast(){}}),wx:{}})
   page.setData=function(values){Object.assign(this.data,values)};page.setData({session:initial,sessions:[initial],student:'学员',publicNote:'注意肩胛'})
   page._pendingWrites={'set:a':()=>api.updateActualSet(),'set:b':()=>api.updateActualSet()}

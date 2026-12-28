@@ -60,7 +60,6 @@ Page({
     planLibrary: [],
     hasPublishedPlans: false,
     hubTab: 'train',
-    creatingPlan: false,
     session: null,
     resumableSession: null,
     resumableSessions: [],
@@ -791,17 +790,7 @@ Page({
   },
 
   onCreatePlan() {
-    if (this._creatingPlan) return
-    this._creatingPlan = true
-    this.setData({ creatingPlan: true })
-    const app = getApp()
-    trainingApi.createManualPlan(app, { title: '我的训练计划' })
-      .then((res) => wx.navigateTo({ url: '/pages/plan-edit/index?id=' + res.data.plan_id }))
-      .catch((err) => app.toast((err && err.message) || '创建失败'))
-      .then(() => {
-        this._creatingPlan = false
-        this.setData({ creatingPlan: false })
-      })
+    wx.navigateTo({ url: '/pages/plan-edit/index?new=1' })
   },
   goEditPlan() {
     const planId = this.data.session && this.data.session.plan_id

@@ -1,73 +1,105 @@
 <page-meta background-color="{{pageBg}}" />
-<view class="page coach-scope {{reduced ? 'ui-reduced' : ''}} {{skinClass}}">
-  <view class="record-header">
-    <view class="title">课后记录</view>
-    <view class="sub">核对学员当天训练，修正实际重量和次数，再补上点评。</view>
-  </view>
-
+<view class="page coach-scope record-page {{reduced ? 'ui-reduced' : ''}} {{skinClass}}">
   <view class="ui-state" wx:if="{{studentLoading}}">正在读取学员…</view>
   <view class="ui-state ui-state-error" wx:if="{{studentError}}">{{studentError}}<button class="link" bindtap="onShow">重新加载</button></view>
   <view class="home-empty" wx:if="{{!studentLoading && !studentId && !studentError}}">请先从学员页或今日课程进入课后记录。<button class="secondary" bindtap="goStudents">去选学员</button></view>
   <view class="ui-state ui-state-error" wx:if="{{draftError}}">{{draftError}}<button class="link" bindtap="onRetryDraft">重新读取训练</button></view>
   <view class="ui-state" wx:if="{{studentId && !loaded && !sessions.length && !draftError && !studentLoading}}">正在读取该学员当天的训练…</view>
 
-  <block wx:if="{{studentId && !studentLoading}}">
-    <view class="head">
-      <view class="head-title">{{student}}</view>
-      <text class="tag">{{published ? '点评已发布' : '待发布点评'}}</text>
-    </view>
-    <view class="sub">当天训练 {{sessions.length}} 次 · 已完成组 {{doneSets}}/{{totalSets}}</view>
-
-    <view class="ui-state" wx:if="{{!draftError && loaded && !sessions.length}}">学员今天还没有训练记录。学员练完后，这里会显示当天的动作、重量和次数。</view>
-
-    <view class="record-section" wx:if="{{sessions.length}}">
-      <view class="head record-head"><view class="head-title">当天训练内容</view><text class="sub">可修正重量和次数</text></view>
-      <view wx:for="{{sessions}}" wx:for-item="session" wx:key="session_id" class="session-block">
-        <view class="session-meta">{{session.title || '训练'}} · {{session.status === 'completed' ? '已完成' : '进行中'}}</view>
-        <view class="exercise" wx:for="{{session.exercises}}" wx:for-item="exercise" wx:key="id">
-          <view class="exercise-head">
-            <text class="exercise-name">{{exercise.name}}</text>
-            <text class="exercise-count">{{exercise.sets.length}}组</text>
-          </view>
-          <view class="set-head">
-            <text class="aset-no">组</text>
-            <text>重量kg</text>
-            <text>次数</text>
-            <text class="set-state">状态</text>
-          </view>
-          <view class="aset" wx:for="{{exercise.sets}}" wx:for-item="set" wx:key="id">
-            <view class="aset-line">
-              <text class="aset-no">{{set.setNo}}</text>
-              <input aria-label="第{{set.setNo}}组重量，公斤" cursor-spacing="80" class="mini-field" type="digit" value="{{set.actualWeight == null ? '' : set.actualWeight}}" data-sid="{{set.id}}" data-session="{{session.session_id}}" data-field="actualWeight" bindinput="onFieldInput" bindblur="onSetField" disabled="{{syncing}}" />
-              <input aria-label="第{{set.setNo}}组次数" cursor-spacing="80" class="mini-field" type="number" value="{{set.actualReps == null ? '' : set.actualReps}}" data-sid="{{set.id}}" data-session="{{session.session_id}}" data-field="actualReps" bindinput="onFieldInput" bindblur="onSetField" disabled="{{syncing}}" />
-              <text class="set-state {{set.state === 'done' ? 'is-done' : ''}}">{{set.state === 'done' ? '完成' : set.state === 'skipped' ? '未做' : '待确认'}}</text>
-            </view>
+  <scroll-view class="record-scroll" scroll-y wx:if="{{studentId && !studentLoading}}">
+    <view class="train-card">
+      <view class="train-top">
+        <view class="student-chip">
+          <view class="student-avatar">{{studentAvatar}}</view>
+          <view class="student-copy">
+            <view class="student-name">{{student || '学员'}}</view>
+            <view class="student-meta">{{published ? '点评已发布' : '待发布点评'}}</view>
           </view>
         </view>
-        <view class="empty-session" wx:if="{{!session.exercises.length}}">这次训练还没有动作记录。</view>
+        <scroll-view class="plan-strip" scroll-x wx:if="{{plans.length}}">
+          <button
+            class="plan-chip {{item.session_id === selectedSessionId ? 'on' : ''}}"
+            wx:for="{{plans}}"
+            wx:key="session_id"
+            data-id="{{item.session_id}}"
+            bindtap="onSelectPlan"
+          >{{item.title}}</button>
+        </scroll-view>
       </view>
+
+      <view class="ui-state" wx:if="{{!draftError && loaded && !sessions.length}}">学员今天还没有训练记录。学员练完后，这里会显示当天的动作、重量和次数。</view>
+
+      <scroll-view class="exercise-strip" scroll-x wx:if="{{exercises.length}}">
+        <button
+          class="exercise-chip {{item.id === selectedExerciseId ? 'on' : ''}}"
+          wx:for="{{exercises}}"
+          wx:key="id"
+          data-id="{{item.id}}"
+          bindtap="onSelectExercise"
+        >{{item.name}}</button>
+      </scroll-view>
+
+      <view class="exercise-detail" wx:if="{{selectedExercise}}">
+        <view class="exercise-detail-head">
+          <text class="exercise-detail-name">{{selectedExercise.name}}</text>
+          <text class="exercise-detail-count">{{selectedExercise.sets.length}} 组</text>
+        </view>
+        <view class="set-head">
+          <text class="aset-no">组</text>
+          <text>重量kg</text>
+          <text>次数</text>
+          <text class="set-state">状态</text>
+        </view>
+        <view class="aset" wx:for="{{selectedExercise.sets}}" wx:for-item="set" wx:key="id">
+          <view class="aset-line">
+            <text class="aset-no">{{set.setNo}}</text>
+            <input aria-label="第{{set.setNo}}组重量，公斤" cursor-spacing="80" class="mini-field" type="digit" value="{{set.actualWeight == null ? '' : set.actualWeight}}" data-sid="{{set.id}}" data-session="{{selectedSessionId}}" data-field="actualWeight" bindinput="onFieldInput" bindblur="onSetField" disabled="{{syncing}}" />
+            <input aria-label="第{{set.setNo}}组次数" cursor-spacing="80" class="mini-field" type="number" value="{{set.actualReps == null ? '' : set.actualReps}}" data-sid="{{set.id}}" data-session="{{selectedSessionId}}" data-field="actualReps" bindinput="onFieldInput" bindblur="onSetField" disabled="{{syncing}}" />
+            <text class="set-state {{set.state === 'done' ? 'is-done' : ''}}">{{set.state === 'done' ? '完成' : set.state === 'skipped' ? '未做' : '待确认'}}</text>
+          </view>
+        </view>
+      </view>
+      <view class="empty-session" wx:elif="{{session && !exercises.length}}">这次训练还没有动作记录。</view>
     </view>
+    <view class="scroll-spacer"></view>
+  </scroll-view>
 
+  <view class="note-card" wx:if="{{studentId && !studentLoading}}">
     <view class="speech-banner state-{{speechState}}" wx:if="{{speechBanner}}">{{speechBanner}}<text wx:if="{{speechState === 'recording' || speechState === 'paused'}}"> · {{speechSeconds}}s</text></view>
-    <view class="head"><view class="head-title">教练点评</view><text class="sub">同步给学员</text></view>
-    <voice-input label="动作问题与建议" text="{{publicNote}}" placeholder="例：卧推时注意肩胛稳定。可文字或语音输入。" state="{{speechTarget === 'note' ? speechState : 'idle'}}" seconds="{{speechTarget === 'note' ? speechSeconds : 0}}" can-pause="{{canPause}}" mic-denied="{{micDenied}}" mock="{{asrProvider === 'mock'}}" reduced="{{reduced}}" disabled="{{!session || syncing || speechState === 'requesting'}}" busy="{{voiceBusy && speechTarget === 'note'}}" bind:textinput="onPublicNote" bind:toggle="onNoteVoiceToggle" bind:pause="onPauseSpeech" bind:stop="stopSpeech" bind:authorize="onRequestMic"/>
-
-    <view class="head"><button class="link" bindtap="onPrivateToggle">私人备注 {{showPrivate ? '收起' : '展开'}} · 仅教练可见</button></view>
-    <textarea wx:if="{{showPrivate}}" class="field" value="{{privateNote}}" placeholder="不同步给学员…" bindinput="onPrivateNote" disabled="{{syncing}}" />
-
+    <textarea
+      class="note-field"
+      value="{{publicNote}}"
+      placeholder="边说边出字，也可点这里直接改。"
+      maxlength="-1"
+      cursor-spacing="24"
+      bindinput="onPublicNote"
+      disabled="{{syncing}}"
+      aria-label="教练点评，可手动修改"
+    />
+    <view class="note-tools">
+      <button class="note-side" hover-class="none" bindtap="onPublishReview" disabled="{{!session || syncing || voiceBusy || speechState === 'requesting' || speechState === 'stopping'}}">完成</button>
+      <button class="mic-wrap {{speechState === 'recording' ? 'is-live' : ''}} {{speechState === 'paused' || speechState === 'interrupted' ? 'is-paused' : ''}}" hover-class="none" bindtap="onNoteVoiceToggle" disabled="{{!session || syncing || speechState === 'processing'}}" aria-label="{{speechState === 'recording' || speechState === 'stopping' ? '结束录音' : '开始录音'}}">
+        <view class="mic-ring mic-ring-outer"></view>
+        <view class="mic-ring mic-ring-inner"></view>
+        <view class="mic-core">
+          <ui-icon wx:if="{{speechState !== 'recording' && speechState !== 'paused' && speechState !== 'interrupted'}}" name="mic" tone="white" size="52"/>
+          <view wx:else class="mic-stop"></view>
+        </view>
+      </button>
+      <button class="note-side note-delete" hover-class="none" bindtap="onDeleteNoteChar" disabled="{{syncing || !publicNote}}">删除</button>
+    </view>
+    <view class="note-foot">
+      <button class="link" bindtap="onPrivateToggle">私人备注 {{showPrivate ? '收起' : '展开'}}</button>
+      <text class="note-hint" wx:if="{{asrProvider === 'mock'}}">演示通道</text>
+    </view>
+    <textarea wx:if="{{showPrivate}}" class="private-field" value="{{privateNote}}" placeholder="不同步给学员…" bindinput="onPrivateNote" disabled="{{syncing}}" />
     <view class="ui-state" wx:if="{{savingFields}}">正在保存修正…</view>
     <view class="ui-state ui-state-ok" wx:if="{{saveOkHint && !savingFields && !saveError}}">{{saveOkHint}}</view>
     <view class="ui-state ui-state-error" wx:if="{{saveError}}">{{saveError}}<button class="link" bindtap="onRetrySave">重试保存</button></view>
     <view class="ui-state ui-state-error" wx:if="{{syncError}}">{{syncError}}</view>
+    <button class="link" wx:if="{{micDenied}}" bindtap="onRequestMic">重试麦克风授权</button>
+  </view>
 
-    <view class="sync-summary">
-      <view class="card-title">{{published ? '记录摘要' : '发布前确认'}}</view>
-      <view class="sub">{{student}} · {{exerciseCount}} 个动作 · {{totalSets}} 组</view>
-      <view class="sub">{{publicNote ? '当天训练和教练点评将一并给学员查看；私人备注不共享。' : '点评尚未填写（可选）；私人备注不共享。'}}</view>
-    </view>
-    <button class="primary" style="width:100%;margin-top:28rpx" bindtap="onPublishReview" wx:if="{{session}}" disabled="{{syncing || voiceBusy || noteRecording || speechState === 'requesting' || speechState === 'stopping'}}">{{published ? '更新并发布点评' : '确认并发布给学员'}}</button>
-    <button class="link plan-link" bindtap="goEditPlan">编辑计划</button>
-  </block>
   <bottom-nav active="home" />
   <ui-dialog id="ui-dialog" />
 </view>

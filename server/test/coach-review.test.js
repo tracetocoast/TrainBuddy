@@ -73,5 +73,14 @@ describe('coach reviews the student session instead of a separate sheet', () => 
     assert.equal(seen.body.data.public_note, '深度再稳一点')
     assert.equal(seen.body.data.private_note, undefined)
     assert.equal(seen.body.data.exercises[0].sets[0].actualWeight, 42.5)
+
+    const diary = await ctx.request('GET', '/api/v1/daily-logs?date=' + ctx.time.todayKey(), {
+      token: student.sessionToken
+    })
+    assert.equal(diary.status, 200)
+    assert.equal(diary.body.data.coachNotes.length, 1)
+    assert.equal(diary.body.data.coachNotes[0].sessionId, sid)
+    assert.equal(diary.body.data.coachNotes[0].publicNote, '深度再稳一点')
+    assert.equal(JSON.stringify(diary.body.data).includes('下次先热身'), false)
   })
 })

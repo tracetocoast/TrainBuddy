@@ -5,6 +5,13 @@
 .pick-bar { flex:none; display:flex; align-items:center; gap:16rpx; padding:16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom)); background:var(--surface); border-top:1rpx solid var(--line); }
 .pick-count { flex:1; font-size:26rpx; font-weight:650; color:var(--ink); }
 .pick-bar .primary { flex:none; width:auto !important; min-width:240rpx; }
+.pick-bar .primary.is-disabled,
+.pick-bar .primary[disabled] {
+  background: var(--disabled-bg) !important;
+  border-color: var(--disabled-line) !important;
+  color: var(--disabled-ink) !important;
+  opacity: 1;
+}
 .library-toolbar { flex:none; padding:20rpx 24rpx; border-bottom:1rpx solid var(--line); background:var(--surface); }
 .search-box { display:flex; align-items:center; gap:14rpx; min-height:88rpx; padding:0 20rpx; border-radius:6rpx; background:var(--surface-raised); }
 .library-search { flex:1; min-width:0; height:88rpx; font-size:28rpx; }
@@ -38,9 +45,6 @@
 
 .exercise-use-count{grid-column:2;grid-row:3;color:var(--muted);font-size:20rpx;}
 
-.workout-shortcuts { padding: 12rpx 0; }
-.shortcut-filters { display: flex; gap: 12rpx; margin-bottom: 10rpx; }
-.shortcut-row { display: flex; justify-content: space-between; align-items: center; gap: 12rpx; width: 100%; min-height: 44px; text-align: left; color: var(--ink); border-bottom: 1rpx solid var(--line); }
-.shortcut-row > text, .shortcut-date { flex-shrink: 0; color: var(--muted); font-size: 23rpx; }
+.workout-shortcuts { padding: 12rpx 0 8rpx; }
+.shortcut-filters { display: flex; gap: 12rpx; padding: 0 20rpx 4rpx; }
 .reset-filters { align-self: flex-start; padding: 4rpx 16rpx; }
-.shortcut-row.selected { color: var(--accent); }

@@ -32,7 +32,19 @@ Qwen 常用配置：
 | `QWEN_ASR_WS_URL` | 默认 `wss://dashscope.aliyuncs.com/api-ws/v1/inference`；新版 MaaS 可用 `wss://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/api-ws/v1/inference` |
 | `QWEN_ASR_FORMAT` / `QWEN_ASR_SAMPLE_RATE` | 小程序录音多为 `mp3` / `16000` |
 
-`GET /api/v1/voice/providers` 查看当前可用适配器。
+`GET /api/v1/voice/providers` 查看当前可用适配器。返回里的 `live` 表示当前是否可走实时识别。
+
+## 实时识别
+
+个人主体小程序不能使用微信同声传译插件。`VOICE_ASR_PROVIDER=qwen` 且已配置密钥时：
+
+1. 小程序连接 `WS /api/v1/voice/live`，使用登录会话鉴权，仅教练可用。
+2. 连接成功后服务端回 `{ "type": "ready" }`。
+3. 客户端持续发送 16kHz 单声道 PCM 帧。实时通道固定用 PCM，不跟整段上传的 `QWEN_ASR_FORMAT=mp3` 混用。
+4. 服务端推送 `{ "type": "partial", "text": "..." }`。
+5. 客户端发送 `{ "type": "finish" }` 后，服务端回 `{ "type": "final", "text": "..." }`，并关闭本次识别会话。
+
+实时通道失败时，课后记录页会在结束录音后改走原来的整段 `voice-tasks` 转写。本地调试需关闭域名校验；正式环境要把对应 `wss` 域名配进小程序 socket 合法域名。真机实时出字已核对；Mac 微信开发者工具模拟器的录音分帧不完整，不能作为实时识别验收环境。
 
 ## 合并规则（7.3）
 

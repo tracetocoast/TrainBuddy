@@ -1,5 +1,6 @@
 const bodyApi = require('../services/bodyMeasurementApi')
 const time = require('./time')
+const diaryRange = require('./diaryRange')
 
 /** 数值升高通常表示围度/重量增加；不把升降映射为健康好坏 */
 const SIZE_METRICS = {
@@ -239,16 +240,15 @@ function heatLevel(count) {
   return 4
 }
 
-/** 当年训练热力：周一列首，未来日期留白，月份用中文 */
+/** 近一年训练热力：周一列首，范围外与未来日期留白，月份用中文 */
 function presentYearHeat(sessions, todayKey) {
-  const year = Number(String(todayKey).slice(0, 4))
-  const jan1 = year + '-01-01'
-  const dec31 = year + '-12-31'
+  const from = diaryRange.viewStart(todayKey)
+  const to = todayKey
   const counts = Object.create(null)
   let total = 0
   ;(sessions || []).forEach((session) => {
     const date = session.business_date
-    if (!date || date < jan1 || date > dec31 || date > todayKey) return
+    if (!date || date < from || date > to) return
     counts[date] = (counts[date] || 0) + 1
     total += 1
   })
@@ -257,24 +257,27 @@ function presentYearHeat(sessions, todayKey) {
   const weeks = []
   const months = []
   let todayIndex = -1
-  let cursor = startOfWeek(jan1)
-  const lastMonday = startOfWeek(dec31)
+  let cursor = startOfWeek(from)
+  const lastMonday = startOfWeek(to)
   let index = 0
-  while (cursor <= lastMonday && index < 54) {
+  while (cursor <= lastMonday && index < 55) {
     const days = []
     let label = ''
     for (let d = 0; d < 7; d++) {
       const date = time.addDays(cursor, d)
-      const outside = date < jan1 || date > dec31
-      const future = !outside && date > todayKey
-      const count = outside || future ? 0 : (counts[date] || 0)
-      if (!outside && date.slice(8, 10) === '01') label = Number(date.slice(5, 7)) + '月'
+      const outside = date < from
+      const future = date > to
+      const hidden = outside || future
+      const count = hidden ? 0 : (counts[date] || 0)
+      if (!hidden && (date === from || date.slice(8, 10) === '01')) {
+        label = Number(date.slice(5, 7)) + '月'
+      }
       days.push({
         key: date,
-        date: outside || future ? '' : date,
+        date: hidden ? '' : date,
         count,
-        level: outside || future ? 0 : heatLevel(count),
-        blank: outside || future
+        level: hidden ? 0 : heatLevel(count),
+        blank: hidden
       })
     }
     if (label) months.push({ id: 'm' + index, label, left: index * (cell + gap) })
@@ -283,12 +286,12 @@ function presentYearHeat(sessions, todayKey) {
     cursor = time.addDays(cursor, 7)
     index += 1
   }
-  const endShown = todayKey < dec31 ? todayKey : dec31
-  const end = time.parseDateKey(endShown)
+  const start = time.parseDateKey(from)
+  const end = time.parseDateKey(to)
   const width = weeks.length * cell + Math.max(0, weeks.length - 1) * gap
   return {
     total,
-    rangeLabel: year + '年1月1日 – ' + end.m + '月' + end.day + '日',
+    rangeLabel: start.y + '年' + start.m + '月' + start.day + '日 – ' + end.y + '年' + end.m + '月' + end.day + '日',
     weeks,
     months,
     width,

@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm')
 function setup(api={},wx={}) {
- let page;const timers=[],app={globalData:{session:{user:{userId:'u'}}}},defaults={listSessions:async()=>({data:[]}),listFacets:async()=>({data:{body_parts:[],equipment:[]}}),listExercises:async()=>({data:[],total:0})}
+ let page;const timers=[],app={globalData:{session:{user:{userId:'u'}}}},defaults={listSessions:async()=>({data:[]}),listFacets:async()=>({data:{body_parts:[],equipment:[]}}),listExercises:async()=>({data:[],total:0}),getExercise:async(app,id)=>({data:{id}})}
  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../../miniprogram/pages/exercises/index.js'),'utf8'),{Page:p=>page=p,require:id=>id.includes('guard')?{requireLogin:()=>true}:Object.assign(defaults,api),getApp:()=>app,wx:Object.assign({navigateTo(){}},wx),setTimeout:fn=>{timers.push(fn);return timers.length},clearTimeout(){}})
  page.data=JSON.parse(JSON.stringify(page.data));page.setData=function(v){Object.assign(this.data,v)};return {page,timers}
 }
@@ -68,9 +68,47 @@ test('workout picker shortcuts skip outdated preset library exercises', async ()
   page.onLoad({ pick: '1', target: 'workout' })
   page.onShow()
   await new Promise((resolve) => setImmediate(resolve))
+  await page.hydrateShortcuts()
   assert.equal(page.data.shortcuts.length, 1)
   assert.equal(page.data.shortcuts[0].id, catalogId)
   assert.equal(page.data.shortcuts[0].name, '蝴蝶机夹胸')
+})
+test('picker shortcuts reuse catalog cards with images and equipment', async () => {
+  const catalogId = 'e4d86b2d-78c5-48f6-8666-979eaed8d42f'
+  const { page } = setup({
+    listSessions: async () => ({
+      data: [{
+        session_id: 's1',
+        student_id: 'u',
+        status: 'completed',
+        business_date: '2026-12-20',
+        ended_at: 1,
+        exercises: [{ exerciseId: catalogId, name: '蝴蝶机夹胸', sets: [{ state: 'done' }] }]
+      }]
+    }),
+    getExercise: async () => ({
+      data: {
+        id: catalogId,
+        name: '蝴蝶机夹胸',
+        equipment: 'machine',
+        equipmentLabel: '器械',
+        imageUrl: 'https://example.test/pec-deck.jpg'
+      }
+    })
+  })
+  page.onLoad({ pick: '1' })
+  page.onShow()
+  await new Promise((resolve) => setImmediate(resolve))
+  await page.hydrateShortcuts()
+  assert.equal(page.data.shortcuts[0].imageUrl, 'https://example.test/pec-deck.jpg')
+  assert.equal(page.data.shortcuts[0].equipmentLabel, '器械')
+  assert.equal(page.data.shortcuts[0].lastDate, '2026-12-20')
+  const wxml = fs.readFileSync(path.resolve(__dirname, '../../miniprogram/pages/exercises/index.wxml'), 'utf8')
+  assert.equal(wxml.includes('shortcut-row'), false)
+  assert.equal(wxml.includes('items:shortcuts'), true)
+  assert.equal(wxml.includes('is-disabled'), true)
+  const wxss = fs.readFileSync(path.resolve(__dirname, '../../miniprogram/pages/exercises/index.wxss'), 'utf8')
+  assert.equal(wxss.includes('.pick-bar .primary.is-disabled'), true)
 })
 test('visible section determines sidebar highlight in both scrolling directions',()=>{
  let top=-400;const query={select(){return this},selectAll(){return this},boundingClientRect(){return this},exec(cb){cb([{top:100,bottom:600},[{top,bottom:300},{top:top+500,bottom:1000}]])}}

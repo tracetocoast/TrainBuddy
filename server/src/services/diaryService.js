@@ -4,6 +4,7 @@
  */
 
 const time = require('../lib/time')
+const diaryRange = require('../lib/diaryRange')
 const { makeId: makeIdLib } = require('../lib/ids')
 const bindingApi = require('./bindingAdapter')
 
@@ -67,12 +68,29 @@ function getOrCreateDailyLog(store, studentId, localDate) {
 }
 
 function withinBackfillWindow(localDate) {
-  const today = time.todayKey()
-  const min = time.addDays(today, -30)
-  return localDate >= min && localDate <= today
+  return diaryRange.withinEditWindow(localDate)
+}
+
+function assertReadableDate(localDate, years) {
+  if (!time.parseDateKey(localDate)) {
+    return Promise.reject({ code: 'VALIDATION', message: '日期格式无效' })
+  }
+  if (localDate > time.todayKey()) return null
+  const ok = years === diaryRange.RETAIN_YEARS
+    ? diaryRange.withinRetainWindow(localDate)
+    : diaryRange.withinViewWindow(localDate)
+  if (!ok) {
+    return Promise.reject({
+      code: 'VIEW_CLOSED',
+      message: years === diaryRange.RETAIN_YEARS ? '仅保留近 5 年记录' : '仅可查看近 1 年记录'
+    })
+  }
+  return null
 }
 
 function getDailyView(app, studentId, localDate) {
+  const denied = assertReadableDate(localDate, diaryRange.VIEW_YEARS)
+  if (denied) return denied
   const store = ensureStore(app)
   const log = store.dailyLogs.find(
     (d) => d.studentId === studentId && d.localDate === localDate
@@ -112,13 +130,17 @@ function getDailyView(app, studentId, localDate) {
     doneSets: trainingApi.countDoneSets(s),
     sourceType: s.sourceType || '',
     sharedAt: s.sharedAt || null,
+    coachReviewedAt: s.coachReviewedAt || null,
     publicNote: s.publicNote || '',
     coachId: s.coachId || null
   }))
 
-  // 教练课后语音／文字点评：已同步的课后表公开备注（学员可见）
+  // 教练课后语音／文字点评：已发布到学员当天训练的公开备注，兼容旧课后表
   const coachNotes = sessionRows
-    .filter((s) => s.sourceType === 'coach_post_session' && s.sharedAt)
+    .filter((s) => {
+      if (s.sourceType === 'coach_post_session') return !!s.sharedAt
+      return !!(s.coachReviewedAt && s.sharedAt)
+    })
     .map((s) => {
       const coachUser =
         (app.globalData.users || []).find(
@@ -128,7 +150,7 @@ function getDailyView(app, studentId, localDate) {
         ) || null
       return {
         sessionId: s.id,
-        title: s.title || '课后训练表',
+        title: s.title || '当天训练',
         publicNote: (s.publicNote || '').trim(),
         doneSets: s.doneSets,
         coachName: (coachUser && coachUser.displayName) || '教练'
@@ -331,6 +353,8 @@ function presentMealForCoach(m) {
  * 教练读取某日日记：严格按授权过滤（AC22/AC23）
  */
 function getSharedDailyForCoach(app, coachUserId, studentId, localDate) {
+  const denied = assertReadableDate(localDate, diaryRange.RETAIN_YEARS)
+  if (denied) return denied
   const check = require('../lib/permissionAdapter').canCoachReadStudent(
     app,
     coachUserId,
@@ -467,6 +491,9 @@ function listFeedback(app, filter) {
  * 日历标记（可同日多项）
  */
 function getCalendarMarkers(app, studentId, fromDate, toDate) {
+  if (!time.parseDateKey(fromDate) || !time.parseDateKey(toDate) || fromDate > toDate) {
+    return Promise.reject({ code: 'VALIDATION', message: '日期范围无效' })
+  }
   const store = ensureStore(app)
   const training = app.globalData.training || { sessions: [] }
   const markers = {}

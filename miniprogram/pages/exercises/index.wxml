@@ -3,7 +3,7 @@
         <view class="exercise-grid">
           <button class="exercise-tile {{pickedIds[item.id] ? 'picked' : ''}}" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bindtap="onTileTap" aria-label="{{pickMode ? '选择' : '查看'}}{{item.name}}">
             <view class="exercise-art"><image wx:if="{{item.imageUrl && !item.imageFailed}}" class="exercise-image" src="{{item.imageUrl}}" mode="aspectFit" lazy-load data-id="{{item.id}}" binderror="onImageError"/><view class="image-placeholder" wx:else><ui-icon name="body" size="48"/><text>{{item.imageFailed ? '示范图未加载' : '暂无示范图'}}</text></view></view>
-            <view class="exercise-use-count" wx:if="{{item.usageCount}}">{{item.usageCount}}次</view><view class="exercise-name">{{item.name}}</view><view class="exercise-meta">{{item.equipmentLabel || item.equipment || '器械未标注'}}</view>
+            <view class="exercise-use-count" wx:if="{{item.usageCount}}">{{item.usageCount}}次</view><view class="exercise-name">{{item.name}}</view><view class="exercise-meta">{{item.equipmentLabel || item.equipment || '器械未标注'}}{{item.lastDate ? ' · 最近 ' + item.lastDate : ''}}</view>
             <view class="pick-mark" wx:if="{{pickedIds[item.id]}}">已选</view>
           </button>
         </view>
@@ -25,9 +25,10 @@
         <view class="library-state" wx:if="{{filterError}}">{{filterError}}</view>
         <view class="library-state error-state" wx:if="{{error}}">{{error}}<button class="retry-button" bindtap="onRetry">重试</button></view>
         <view class="library-state" wx:if="{{loading}}">正在查找动作…</view>
-        <view class="workout-shortcuts" wx:if="{{workoutPicker && shortcuts.length && !q && !muscle && !bodyPart && !equipment}}">
+        <view class="workout-shortcuts" wx:if="{{pickMode && shortcuts.length && !q && !muscle && !bodyPart && !equipment}}">
           <view class="shortcut-filters"><button class="equipment-option {{shortcutSort === 'common' ? 'selected' : ''}}" data-sort="common" bindtap="onShortcutSort">常用动作</button><button class="equipment-option {{shortcutSort === 'recent' ? 'selected' : ''}}" data-sort="recent" bindtap="onShortcutSort">最近练过</button></view>
-          <button class="shortcut-row {{pickedIds[item.id] ? 'selected' : ''}}" wx:for="{{shortcuts}}" wx:key="id" data-id="{{item.id}}" bindtap="onTogglePick"><view><text>{{item.name}}</text><view class="shortcut-date" wx:if="{{item.lastDate}}">最近 {{item.lastDate}}</view></view><text>{{pickedIds[item.id] ? '已选' : item.usageCount + ' 次'}}</text></button>
+          <view class="results-heading"><text class="results-title">{{shortcutSort === 'recent' ? '最近练过' : '常用动作'}}</text><text class="results-count">{{shortcuts.length}} 个动作</text></view>
+          <template is="exercise-cards" data="{{items:shortcuts, pickMode, pickedIds}}"/>
         </view>
         <view class="body-section" id="section-{{index}}" wx:for="{{sectionHistory}}" wx:key="key"><view class="results-heading"><text class="results-title">{{item.label}}</text><text class="results-count">{{item.total}} 个动作</text></view><template is="exercise-cards" data="{{items:item.list, pickMode, pickedIds}}"/></view>
         <view class="body-section" id="section-current"><view class="results-heading"><text class="results-title">{{selectedLabel}}</text><text class="results-count">{{loading ? '查找中' : total + ' 个动作'}}</text></view><template is="exercise-cards" data="{{items:list, pickMode, pickedIds}}"/></view>
@@ -38,6 +39,6 @@
   </view>
   <view class="pick-bar" wx:if="{{pickMode}}">
     <button class="link" wx:if="{{pickedCount}}" bindtap="onClearPicked">清空</button>
-    <button class="primary" bindtap="onConfirmPick" disabled="{{!pickedCount}}">{{(workoutPicker ? '添加已选动作' : '加入计划') + '（' + pickedCount + '）'}}</button>
+    <button class="primary {{pickedCount ? '' : 'is-disabled'}}" bindtap="onConfirmPick">{{(workoutPicker ? '添加已选动作' : '加入计划') + '（' + pickedCount + '）'}}</button>
   </view>
 </view>

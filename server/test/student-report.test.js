@@ -13,8 +13,23 @@ test('idle workout keeps plans and a fixed add button without embedding report h
  assert.ok(!fs.existsSync(path.join(root,'components/report-history')))
  assert.ok(idle.includes('我的训练计划'))
  assert.ok(idle.includes('class="plan-add"'))
+ const workoutJs=fs.readFileSync(path.join(root,'pages/workout/index.js'),'utf8')
+ assert.equal(workoutJs.includes("plan-edit/index?new=1"), true)
+ assert.equal(workoutJs.includes('createManualPlan'), false)
  const wxss=fs.readFileSync(path.join(root,'pages/workout/index.wxss'),'utf8')
  assert.match(wxss,/\.plan-add-wrap\s*\{[^}]*position:\s*fixed/)
+})
+test('workout add button opens a local new plan without creating a server draft',()=>{
+ const urls=[]
+ let page
+ vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../../miniprogram/pages/workout/index.js'),'utf8'),{
+  Page:p=>{page=p},
+  getApp:()=>({globalData:{role:'student',session:{user:{userId:'student'}}},toast(){}}),
+  wx:{navigateTo:opt=>urls.push(opt.url)},
+  require:id=>id.endsWith('/interaction')?require('../../miniprogram/utils/interaction'):id.endsWith('/trainingApi')?{createManualPlan:()=>{throw new Error('should not create')}}:id.endsWith('/guard')?{requireLogin:()=>true}:id.endsWith('/role')?{syncRoleBar(){}}:id.endsWith('/time')?require('../../miniprogram/utils/time'):id.endsWith('/planSchedule')?require('../../miniprogram/utils/planSchedule'):id.endsWith('/dialog')?{}:{}
+ })
+ page.onCreatePlan()
+ assert.equal(urls[0], '/pages/plan-edit/index?new=1')
 })
 test('history preview hides the featured coach report and collapses extra rows',()=>{
  const items=[

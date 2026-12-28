@@ -25,6 +25,63 @@ test('destroyed recorder callbacks never submit audio or update the unloaded pag
  a.start();a.destroy();events.Stop({tempFilePath:'voice.mp3'});events.Error({message:'late'})
  assert.equal(writes,0)
 })
+test('qwen live recording streams pcm frames and waits for the page to finish recognition',()=>{
+ const events={},calls=[],frames=[],startOpts=[]
+ const recorder={start(opts){startOpts.push(opts);calls.push('start')},stop(){calls.push('stop')}}
+ for(const name of ['Start','Stop','Error','FrameRecorded'])recorder['on'+name]=fn=>{events[name]=fn}
+ const context={module:{exports:{}},requirePlugin:()=>({getRecordRecognitionManager(){throw Error('plugin unused')}}),wx:{getRecorderManager:()=>recorder}}
+ vm.runInNewContext(fs.readFileSync(path.join(root,'utils/speechComposer.js'),'utf8'),context)
+ let liveStop,partial=''
+ const composer=context.module.exports.createSpeechComposer({
+  onLiveFrame:frame=>frames.push(frame.frameBuffer),
+  onLiveStop:job=>{liveStop=job},
+  onPartial:text=>{partial=text},
+  onNeedAsr:()=>{throw Error('live path should not upload first')}
+ })
+ assert.equal(composer.start('原有',{live:true}),true)
+ events.Start();assert.equal(startOpts[0].format,'pcm');assert.equal(startOpts[0].frameSize,2)
+ events.FrameRecorded({frameBuffer:'pcm-1'})
+ composer.setLivePiece('深蹲')
+ composer.setBase('原有 深蹲 改过')
+ composer.setLivePiece('深蹲60')
+ assert.deepEqual(frames,['pcm-1']);assert.equal(partial,'原有 深蹲 改过 60')
+ assert.equal(composer.pause(),false)
+ assert.equal(composer.stop(),true)
+ events.Stop({tempFilePath:'voice.pcm'})
+ assert.equal(liveStop.audioFormat,'pcm')
+ liveStop.finish('深蹲60公斤')
+})
+test('live recording ends even when the recorder never reports stop', async () => {
+ const events={},startOpts=[]
+ const recorder={start(opts){startOpts.push(opts)},stop(){}}
+ for(const name of ['Start','Stop','Error','FrameRecorded'])recorder['on'+name]=fn=>{events[name]=fn}
+ const context={module:{exports:{}},setTimeout,clearTimeout,wx:{getRecorderManager:()=>recorder}}
+ vm.runInNewContext(fs.readFileSync(path.join(root,'utils/speechComposer.js'),'utf8'),context)
+ let liveStop=null
+ const composer=context.module.exports.createSpeechComposer({onLiveStop:job=>{liveStop=job}})
+ assert.equal(composer.start('',{live:true,stopGraceMs:20}),true)
+ events.Start()
+ assert.equal(composer.stop(),true)
+ await new Promise(resolve=>setTimeout(resolve,40))
+ assert.equal(liveStop.audioFormat,'pcm')
+ liveStop.finish('')
+})
+test('editing during live recognition keeps the edited text and only appends new speech',()=>{
+ const events={},manager={start(){},stop(){}}
+ for(const name of ['Start','Recognize','Stop','Error']) Object.defineProperty(manager,'on'+name,{set(fn){events[name]=fn}})
+ const partials=[]
+ const context={module:{exports:{}},requirePlugin:()=>({getRecordRecognitionManager:()=>manager}),wx:{getRecorderManager(){throw Error('recorder unused')}}}
+ vm.runInNewContext(fs.readFileSync(path.join(root,'utils/speechComposer.js'),'utf8'),context)
+ const composer=context.module.exports.createSpeechComposer({onPartial:text=>partials.push(text),onFinal:text=>partials.push('final:'+text)})
+ assert.equal(composer.start('原有'),true)
+ events.Start();events.Recognize({result:'深蹲'})
+ composer.setBase('原有 深蹲 改过')
+ events.Recognize({result:'深蹲60'})
+ events.Stop({result:'深蹲60公斤'})
+ assert.equal(partials[0],'原有 深蹲')
+ assert.equal(partials[1],'原有 深蹲 改过 60')
+ assert.equal(partials[2],'final:原有 深蹲 改过 60公斤')
+})
 function page(){
  let p;const app={globalData:{session:{user:{userId:'coach'}},drafts:{}},persist(){},toast(){}}
  vm.runInNewContext(fs.readFileSync(path.join(root,'pages/record/index.js'),'utf8'),{Page:x=>p=x,require:()=>({EXERCISE_LIBRARY:[]}),getApp:()=>app,wx:{},console,setTimeout:()=>1,clearTimeout(){}})

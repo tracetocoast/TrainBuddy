@@ -6,6 +6,13 @@
     <view class="diary-lead">折叠查看各模块；教练同步的课后点评会出现在顶部。</view>
   </view>
 
+  <view class="diary-datebar">
+    <picker mode="date" start="{{dateMin}}" end="{{dateMax}}" value="{{localDate}}" bindchange="onDateChange">
+      <view class="diary-date-pick">{{localDate}} · 近一年 ⌄</view>
+    </picker>
+    <text class="diary-date-hint">可回看最近一年，超过 30 天仅可查看</text>
+  </view>
+
   <scroll-view class="diary-dates" scroll-x enable-flex show-scrollbar="{{false}}">
     <view class="diary-dates-inner">
       <button
@@ -92,7 +99,7 @@
           <!-- 教练课后点评：长文本区 -->
           <block wx:if="{{item.id === 'coach'}}">
             <view class="diary-empty" wx:if="{{!view.coachNotes.length}}">
-              教练确认同步课后训练表后，语音／文字点评会出现在这里。
+              教练发布课后点评后，语音或文字内容会出现在这里。
             </view>
             <view class="coach-note-card prose-card" wx:for="{{view.coachNotes}}" wx:for-item="note" wx:key="sessionId">
               <view class="coach-note-head">
@@ -100,7 +107,7 @@
                 <text class="coach-note-meta">{{note.title}} · {{note.doneSets}} 组</text>
               </view>
               <view class="coach-note-text" wx:if="{{note.publicNote}}">{{note.publicNote}}</view>
-              <view class="coach-note-text muted" wx:else>已同步训练表，暂无补充文字点评。</view>
+              <view class="coach-note-text muted" wx:else>已同步当天训练，暂无补充文字点评。</view>
             </view>
           </block>
 

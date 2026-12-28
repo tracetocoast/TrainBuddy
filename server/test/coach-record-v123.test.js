@@ -17,3 +17,27 @@ test('comment recording can start on a completed student session',()=>{
  assert.equal(p.data.session.status,'completed')
  assert.equal(typeof p.beginSpeech,'function')
 })
+test('record page can switch plans, inspect one exercise and delete note characters',()=>{
+ const p=page()
+ p.applySessions([
+  {session_id:'a',title:'上肢计划',started_at:1,exercises:[{id:'e1',name:'卧推',sets:[{id:'s1',setNo:1,actualWeight:40,actualReps:8,state:'done'}]}]},
+  {session_id:'b',title:'下肢计划',started_at:2,exercises:[{id:'e2',name:'深蹲',sets:[{id:'s2',setNo:1,actualWeight:60,actualReps:5,state:'done'}]}]}
+ ])
+ assert.equal(p.data.plans.length,2)
+ assert.equal(p.data.session.session_id,'b')
+ p.onSelectPlan({currentTarget:{dataset:{id:'a'}}})
+ assert.equal(p.data.selectedExercise.name,'卧推')
+ p.setData({publicNote:'肩胛稳定'})
+ p.onDeleteNoteChar()
+ assert.equal(p.data.publicNote,'肩胛稳')
+})
+test('choosing AI summary appends the existing prompt result',async()=>{
+ const p=page()
+ p.setData({session:{session_id:'today',title:'上肢计划',exercises:[{name:'卧推',sets:[{actualWeight:40,actualReps:8}]}]},student:'陈佳宁',publicNote:'注意肩胛'})
+ const voiceApi=require(path.resolve(__dirname,'../../miniprogram/services/voiceApi'))
+ const original=voiceApi.parseText
+ voiceApi.parseText=async()=>({data:{session_summary:'卧推完成稳定，下次先保持动作标准。'}})
+ await p.generateAiSummary()
+ voiceApi.parseText=original
+ assert.equal(p.data.publicNote.includes('AI总结：卧推完成稳定，下次先保持动作标准。'), true)
+})

@@ -18,7 +18,7 @@
   <view class="section-block">
     <view class="head">
       <view class="head-title">按日共享</view>
-      <picker mode="date" value="{{localDate}}" end="{{today}}" bindchange="onDateChange">
+      <picker mode="date" start="{{dateMin}}" value="{{localDate}}" end="{{today}}" bindchange="onDateChange">
         <view class="link date-pick">{{localDate}} ⌄</view>
       </picker>
     </view>

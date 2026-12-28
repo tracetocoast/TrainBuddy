@@ -32,6 +32,7 @@ const redemptionService = require('../services/redemptionService')
 const paymentService = require('../services/paymentService')
 const nutritionService = require('../services/nutritionService')
 const time = require('../lib/time')
+const diaryRange = require('../lib/diaryRange')
 const { makeId } = require('../lib/ids')
 
 function buildRouter() {
@@ -1000,8 +1001,10 @@ function buildRouter() {
 
   // ---------- 语音任务（7.3 / AC11–14）----------
   r.get('/voice/providers', authRequired, (req, res) => {
+    const active = process.env.VOICE_ASR_PROVIDER || 'mock'
     ok(res, {
-      active: process.env.VOICE_ASR_PROVIDER || 'mock',
+      active,
+      live: active === 'qwen' && !!(process.env.QWEN_ASR_API_KEY || process.env.DASHSCOPE_API_KEY),
       providers: listProviders()
     })
   })
@@ -1481,13 +1484,19 @@ function buildRouter() {
       if (studentId !== req.actor.userId) {
         assertCoachReadStudent(req.app.locals.store.state, req.actor.userId, studentId)
       }
+      const today = time.todayKey()
+      const minDate = studentId === req.actor.userId ? diaryRange.viewStart(today) : diaryRange.retainStart(today)
+      let fromDate = req.query.from
+      let toDate = req.query.to
+      if (fromDate && fromDate < minDate) fromDate = minDate
+      if (toDate && toDate > today) toDate = today
       const app = asApp(req.app.locals.store)
       const out = await unwrap(
         diaryService.getCalendarMarkers(
           app,
           studentId,
-          req.query.from,
-          req.query.to
+          fromDate,
+          toDate
         )
       )
       ok(res, out.data)

@@ -73,6 +73,7 @@ Page({
       this._usage = counts
       this._shortcutItems = [...history.values()].map(item => ({ ...item, usageCount: counts[item.id] }))
       this.onShortcutSort()
+      this.hydrateShortcuts()
       this.setData({list:this.withUsage(this.data.list),sectionHistory:this.data.sectionHistory.map(group=>Object.assign({},group,{list:this.withUsage(group.list)}))})
     }).catch(()=>{})
     this.loadFacets()
@@ -260,7 +261,7 @@ Page({
   },
   onClearPicked() { this.setData({ pickedIds: {}, pickedCount: 0 }) },
   onRetry() { return this._nextPartFailed ? this.loadNextPart() : this.data.list.length ? this.loadMore() : this.reload() },
-  onImageError(e) { const id=e.currentTarget.dataset.id; const mark=item=>item.id===id?Object.assign({},item,{imageFailed:true}):item; this.setData({list:this.data.list.map(mark),sectionHistory:this.data.sectionHistory.map(group=>Object.assign({},group,{list:group.list.map(mark)}))}) },
+  onImageError(e) { const id=e.currentTarget.dataset.id; const mark=item=>item.id===id?Object.assign({},item,{imageFailed:true}):item; this.setData({list:this.data.list.map(mark),shortcuts:(this.data.shortcuts||[]).map(mark),sectionHistory:this.data.sectionHistory.map(group=>Object.assign({},group,{list:group.list.map(mark)}))}) },
 
   goDetail(e) {
     wx.navigateTo({
@@ -278,6 +279,24 @@ Page({
     const shortcuts = (this._shortcutItems || []).slice().sort((a, b) =>
       (shortcutSort === 'common' ? b.usageCount - a.usageCount : 0) || b.last - a.last || a.id.localeCompare(b.id))
     this.setData({ shortcutSort, shortcuts: shortcuts.slice(0, 6) })
+  },
+  hydrateShortcuts() {
+    const items = this._shortcutItems || []
+    if (!items.length) return Promise.resolve()
+    const seq = this._shortcutSeq = (this._shortcutSeq || 0) + 1
+    return Promise.all(items.map((item) =>
+      exerciseApi.getExercise(getApp(), item.id).then((res) => Object.assign({}, item, res.data || {}, {
+        id: item.id,
+        name: (res.data && res.data.name) || item.name,
+        usageCount: item.usageCount,
+        last: item.last,
+        lastDate: item.lastDate
+      })).catch(() => item)
+    )).then((rows) => {
+      if (this._unloaded || seq !== this._shortcutSeq) return
+      this._shortcutItems = rows
+      this.onShortcutSort()
+    })
   },
 
   findPickedItem(id) {

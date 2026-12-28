@@ -60,7 +60,9 @@ async function createTask(state, app, sessionId, actor, body) {
         audioBase64: body.audio_base64,
         mediaUrl: body.media_url,
         demoPhrase: body.demo_phrase,
-        locale: body.locale || 'zh-CN'
+        locale: body.locale || 'zh-CN',
+        format: body.audio_format,
+        sampleRate: body.sample_rate
       })
       task.transcript = asr
       text = asr.text || ''

@@ -6,6 +6,7 @@ const trainingApi = require('../../services/trainingApi')
 const bodyApi = require('../../services/bodyMeasurementApi')
 const insights = require('../../utils/bodyInsights')
 const time = require('../../utils/time')
+const diaryRange = require('../../utils/diaryRange')
 const { visible, trainingAreas, displayTrainingTitle } = require('../../utils/trainingReport')
 
 Page({
@@ -13,6 +14,10 @@ Page({
     role: 'student',
     monthLabel: '',
     calendarMonth: '',
+    calendarMinMonth: '',
+    calendarMaxMonth: '',
+    canPrevMonth: true,
+    canNextMonth: false,
     calendarCells: [],
     selectedDate: '',
     dayDetail: null,
@@ -65,24 +70,34 @@ Page({
     if (!requireLogin(this)) return
     syncRoleBar(this)
     const today = time.todayKey()
+    const calendarMonth = diaryRange.clampViewMonth(this.data.calendarMonth || today.slice(0, 7), today)
     this.setData({
-      calendarMonth: this.data.calendarMonth || today.slice(0, 7),
-      selectedDate: this.data.selectedDate || today,
+      calendarMonth,
+      calendarMinMonth: diaryRange.viewStart(today).slice(0, 7),
+      calendarMaxMonth: today.slice(0, 7),
+      canPrevMonth: calendarMonth > diaryRange.viewStart(today).slice(0, 7),
+      canNextMonth: calendarMonth < today.slice(0, 7),
+      selectedDate: diaryRange.clampViewDate(this.data.selectedDate || today, today),
       chartReady: false
     })
     this.reload()
   },
 
   calendarRange() {
-    const month = this.data.calendarMonth || time.todayKey().slice(0, 7)
+    const today = time.todayKey()
+    const month = diaryRange.clampViewMonth(this.data.calendarMonth || today.slice(0, 7), today)
     return growthApi.monthRange(month + '-01')
   },
 
   clampSelected(range, today) {
     const selected = this.data.selectedDate
-    if (selected && selected >= range.from && selected <= range.to) return selected
-    if (today >= range.from && today <= range.to) return today
-    return range.from
+    const min = diaryRange.viewStart(today)
+    const inMonth = (date) => date && date >= range.from && date <= range.to && date >= min && date <= today
+    if (inMonth(selected)) return selected
+    if (inMonth(today)) return today
+    if (range.to < min) return min
+    if (range.from > today) return today
+    return range.from < min ? min : range.from
   },
 
   onRhythm(e) {
@@ -134,9 +149,15 @@ Page({
   },
 
   onMoveMonth(e) {
-    const current = this.data.calendarMonth || time.todayKey().slice(0, 7)
-    const month = insights.moveMonth(current, Number(e.currentTarget.dataset.step))
-    this.setData({ calendarMonth: month })
+    const today = time.todayKey()
+    const current = diaryRange.clampViewMonth(this.data.calendarMonth || today.slice(0, 7), today)
+    const month = diaryRange.clampViewMonth(insights.moveMonth(current, Number(e.currentTarget.dataset.step)), today)
+    if (month === current) return
+    this.setData({
+      calendarMonth: month,
+      canPrevMonth: month > diaryRange.viewStart(today).slice(0, 7),
+      canNextMonth: month < today.slice(0, 7)
+    })
     this.reload()
   },
 
@@ -170,7 +191,7 @@ Page({
     const app = getApp()
     const studentId = this.studentId()
     const today = time.todayKey()
-    const calendarMonth = this.data.calendarMonth || today.slice(0, 7)
+    const calendarMonth = diaryRange.clampViewMonth(this.data.calendarMonth || today.slice(0, 7), today)
     const range = this.calendarRange()
     const generation = this._monthGeneration = (this._monthGeneration || 0) + 1
     const isCurrent = () => this.studentId() === studentId && this.data.calendarMonth === calendarMonth && this._monthGeneration === generation
@@ -256,6 +277,10 @@ Page({
           heatSelected: keepYear ? today : '',
           weekGoal,
           calendarMonth,
+          calendarMinMonth: diaryRange.viewStart(today).slice(0, 7),
+          calendarMaxMonth: today.slice(0, 7),
+          canPrevMonth: calendarMonth > diaryRange.viewStart(today).slice(0, 7),
+          canNextMonth: calendarMonth < today.slice(0, 7),
           selectedDate,
           monthLabel: p.y + '年' + p.m + '月',
           calendarCells: cells,
@@ -302,16 +327,18 @@ Page({
       if (measureDates[cursor]) dots.push('measure')
       if (m.planIncomplete) dots.push('incomplete')
       const d = time.parseDateKey(cursor)
+      const outOfRange = cursor < diaryRange.viewStart(today)
       cells.push({
         empty: false,
         key: cursor,
         date: cursor,
         day: d.day,
-        trainingLabel: m.trainingLabel || '',
+        trainingLabel: outOfRange ? '' : (m.trainingLabel || ''),
         isToday: cursor === today,
         isSelected: cursor === selectedDate,
-        dots,
-        hasAny: dots.length > 0
+        outOfRange,
+        dots: outOfRange ? [] : dots,
+        hasAny: !outOfRange && dots.length > 0
       })
       cursor = time.addDays(cursor, 1)
     }
@@ -321,6 +348,7 @@ Page({
   onPickDay(e) {
     const date = e.currentTarget.dataset.date
     if (!date || date.slice(0, 7) !== this.data.calendarMonth || this.data.loading) return
+    if (!diaryRange.withinViewWindow(date) && date <= time.todayKey()) return
     const cells = this.data.calendarCells.map((c) =>
       Object.assign({}, c, { isSelected: !c.empty && c.date === date })
     )
@@ -367,7 +395,7 @@ Page({
   onRetryDay() { return this.loadDayDetail(this.data.selectedDate) },
   goHistoryReport(e) { wx.navigateTo({ url: '/pages/training-report/index?id=' + encodeURIComponent(e.currentTarget.dataset.id) }) },
   goDiary() {
-    const date = this.data.selectedDate || time.todayKey()
+    const date = diaryRange.clampViewDate(this.data.selectedDate || time.todayKey())
     wx.navigateTo({ url: '/pages/diary/index?date=' + encodeURIComponent(date) })
   },
 

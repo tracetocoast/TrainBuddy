@@ -1,10 +1,12 @@
 const os = require('os')
+const http = require('http')
 const { loadEnv } = require('./lib/loadEnv')
 loadEnv()
 
 const { createApp } = require('./app')
 const config = require('./config')
 const llm = require('./services/llm')
+const { attachLiveVoice } = require('./services/voice/liveVoiceServer')
 
 function lanIPv4() {
   const ifs = os.networkInterfaces()
@@ -17,8 +19,10 @@ function lanIPv4() {
 }
 
 const app = createApp()
+const server = http.createServer(app)
+attachLiveVoice(server, () => app.locals.store)
 // 0.0.0.0：允许真机经局域网访问（不仅限本机回环）
-app.listen(config.port, '0.0.0.0', () => {
+server.listen(config.port, '0.0.0.0', () => {
   const lan = lanIPv4()
   console.log(`[trainbuddy-api] http://127.0.0.1:${config.port}/api/v1`)
   if (lan) {

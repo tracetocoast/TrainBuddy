@@ -89,16 +89,27 @@ test('native window colors follow the current skin',()=>{
   }
 })
 test('growth calendar month switch keeps week summary independent of viewed month',()=>{
+ const time=require(path.join(root,'utils/time'))
+ const diaryRange=require(path.join(root,'utils/diaryRange'))
+ const insights=require(path.join(root,'utils/bodyInsights'))
  const growth=loadPage('growth')
  let reloads=0
  growth.reload=function(){reloads+=1}
- growth.data.calendarMonth='2026-11'
- growth.data.selectedDate='2026-11-07'
+ const today=time.todayKey()
+ const current=today.slice(0,7)
+ const previous=insights.moveMonth(current,-1)
+ growth.data.calendarMonth=current
+ growth.data.selectedDate=today
  growth.onMoveMonth({currentTarget:{dataset:{step:'-1'}}})
- assert.equal(growth.data.calendarMonth,'2026-10')
+ assert.equal(growth.data.calendarMonth,previous)
  assert.equal(reloads,1)
- const next=growth.clampSelected({from:'2026-10-01',to:'2026-10-31'},'2026-11-07')
- assert.equal(next,'2026-10-01')
+ const minMonth=diaryRange.viewStart(today).slice(0,7)
+ growth.data.calendarMonth=minMonth
+ growth.onMoveMonth({currentTarget:{dataset:{step:'-1'}}})
+ assert.equal(growth.data.calendarMonth,minMonth)
+ assert.equal(reloads,1)
+ const next=growth.clampSelected({from:previous+'-01',to:previous+'-28'},today)
+ assert.equal(next,previous+'-01')
 })
 test('reduced motion switch lives only on profile settings',()=>{
  const profile=fs.readFileSync(path.join(root,'pages/profile/index.wxml'),'utf8')
