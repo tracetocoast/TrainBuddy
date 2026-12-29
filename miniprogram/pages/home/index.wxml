@@ -80,7 +80,7 @@
 
     <view class="head"><view class="head-title">学员状态概览</view><button class="link" bindtap="goStudents">查看更多 ›</button></view>
     <view class="ui-state ui-state-error" wx:if="{{studentOverviewError}}">{{studentOverviewError}}<button class="link" bindtap="refreshPage">重新加载</button></view>
-    <button class="student-status" wx:for="{{studentCards}}" wx:key="studentId" data-id="{{item.studentId}}" data-student="{{item.name}}" bindtap="goStudentProfile">
+    <button class="student-status" wx:for="{{studentCards}}" wx:key="studentId" data-id="{{item.studentId}}" data-student="{{item.name}}" bindtap="goStudent">
       <view class="student-avatar tone-{{item.tone}}">{{item.avatar}}</view>
       <view class="student-status-main">
         <view class="student-status-name">

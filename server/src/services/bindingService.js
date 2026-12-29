@@ -7,6 +7,7 @@ const SCOPE_KEYS = [
   'workout_self',
   'meal',
   'body_state',
+  'body_metrics',
   'special',
   'posture_report',
   'raw_photo'

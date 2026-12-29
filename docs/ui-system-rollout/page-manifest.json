@@ -120,11 +120,6 @@
     }
   },
   {
-    "page": "pages/student-profile/index",
-    "shared_theme": true,
-    "components": {}
-  },
-  {
     "page": "pages/profile/index",
     "shared_theme": true,
     "components": {}

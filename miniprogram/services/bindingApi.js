@@ -77,6 +77,7 @@ function normalizeScopes(scopes) {
     workout_self: false,
     meal: false,
     body_state: false,
+    body_metrics: false,
     special: false,
     posture_report: false,
     raw_photo: false

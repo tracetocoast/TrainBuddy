@@ -42,6 +42,7 @@
       <view class="check {{scopes[item.key] ? 'on' : ''}}">{{scopes[item.key] ? '✓' : ''}}</view>
       <view class="grow">
         <view class="card-title">{{item.label}}</view>
+        <view class="sub" wx:if="{{item.key === 'body_metrics'}}">默认关闭 · 教练可查看最近的体重、体脂及较上次变化</view>
         <view class="sub" wx:if="{{item.key === 'raw_photo'}}">默认关闭 · 需单独授权</view>
       </view>
     </view>

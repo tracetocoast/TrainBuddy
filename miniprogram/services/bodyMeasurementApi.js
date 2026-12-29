@@ -46,6 +46,7 @@ function trend(records, key, from) {
 module.exports = {
   METRICS, trend,
   list: () => http.get('/body-measurements'),
+  coachSummary: (studentId) => http.get('/coach/students/' + encodeURIComponent(studentId) + '/body-summary'),
   append: (date, time, values, key) => http.post('/body-measurements', { date, time, values }, { idempotencyKey: key }),
   save: (date, values, revision) => http.request('PUT', '/body-measurements/' + date, { body: { values, base_revision: revision } })
 }

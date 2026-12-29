@@ -33,7 +33,7 @@
 
 共享类别：`workout_self` | `meal` | `body_state` | `special`。
 
-页面：`pages/diary`；教练侧 `pages/student-profile`。
+页面：`pages/diary`；教练侧原 `pages/student-profile` 已移除，暂无页面入口。
 
 ## S08 成长 `growthApi`
 

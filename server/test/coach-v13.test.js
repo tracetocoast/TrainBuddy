@@ -17,6 +17,13 @@ test('coach corrections keep multi-digit weight and reject invalid reps',async()
  assert.equal(writes.length,1)
  assert.equal(writes[0].patch.actualWeight,12.5)
 })
-test('student training responses cannot overwrite a newly selected student',async()=>{
- let resolve;const p=page('student-profile',{}, {'../../services/trainingApi':{listSessions:()=>new Promise(r=>resolve=r)}});p.setData({studentId:'a'});const request=p.reloadTraining();p.setData({studentId:'b',trainingHistory:[{title:'B'}]});resolve({data:[{title:'A'}]});await request;assert.equal(p.data.trainingHistory[0].title,'B')
+test('coach student profile page is removed and workbench cards open the students page',()=>{
+ const routes=JSON.parse(fs.readFileSync(path.join(root,'app.json'),'utf8')).pages
+ assert.equal(routes.includes('pages/student-profile/index'),false)
+ assert.equal(fs.existsSync(path.join(root,'pages/student-profile')),false)
+ assert.equal(fs.readFileSync(path.join(root,'pages/students/index.wxml'),'utf8').includes('goProfile'),false)
+ const urls=[],app={globalData:{}};let p;const file=path.join(root,'pages/home/index.js')
+ vm.runInNewContext(fs.readFileSync(file,'utf8'),{Page:x=>p=x,require:createRequire(file),wx:{redirectTo:o=>urls.push(o.url)},getApp:()=>app,console})
+ p.goStudent({currentTarget:{dataset:{id:'s2',student:'乙'}}})
+ assert.equal(app.globalData.activeSubjectId,'s2');assert.equal(urls.join(','),'/pages/students/index')
 })

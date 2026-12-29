@@ -5,14 +5,48 @@
 
   <block wx:if="{{selectedId}}">
     <view class="stu-hero">
+      <view class="stu-avatar">{{selectedAvatar}}</view>
       <view class="stu-hero-main">
         <view class="stu-name">{{selectedName}}</view>
         <view class="stu-meta" wx:if="{{selectedMeta}}">{{selectedMeta}}</view>
         <view class="stu-scope" wx:if="{{selectedScope}}">{{selectedScope}}</view>
         <view class="attention-line" wx:if="{{selectedAttention}}">{{selectedAttention}}</view>
       </view>
-      <view class="stu-avatar">{{selectedAvatar}}</view>
     </view>
+
+    <view class="stu-metrics">
+      <view class="stu-metric" wx:for="{{metrics}}" wx:key="key">
+        <view class="stu-metric-value {{item.empty ? 'is-empty' : ''}}">{{item.value}}</view>
+        <view class="stu-metric-label">{{item.label}}<text class="stu-metric-note" wx:if="{{item.note}}">{{item.note}}</text></view>
+      </view>
+    </view>
+    <view class="stu-hint" wx:if="{{bodyDenied}}">学员在「隐私与授权」中开启「体重与体脂」后可见。</view>
+    <button class="stu-text-btn" wx:if="{{overviewError}}" bindtap="onRetryOverview" hover-class="none">部分数据读取失败，点击重试</button>
+
+    <view class="stu-section">
+      <view class="stu-section-title">训练计划</view>
+      <button class="stu-text-btn" bindtap="goPlans" hover-class="none">调整 ›</button>
+    </view>
+    <view class="stu-plan stu-plan-empty" wx:if="{{planState === 'loading'}}">正在读取训练计划…</view>
+    <view class="stu-plan stu-plan-empty" wx:elif="{{planState === 'error'}}">
+      训练计划读取失败
+      <button class="stu-text-btn" bindtap="onRetryOverview" hover-class="none">重试</button>
+    </view>
+    <view class="stu-plan stu-plan-empty" wx:elif="{{!plans.length}}">暂无进行中的训练计划</view>
+    <block wx:else>
+      <view class="stu-plan" wx:for="{{plans}}" wx:key="planId" data-id="{{item.planId}}" bindtap="goPlan">
+        <view class="stu-plan-head">
+          <view class="stu-plan-title">{{item.title}}</view>
+          <view class="stu-plan-badge">{{item.badge}}</view>
+        </view>
+        <view class="stu-plan-track" wx:if="{{item.hasProgress}}">
+          <view class="stu-plan-fill" style="width:{{item.progress}}%"></view>
+        </view>
+        <view class="stu-plan-summary">{{item.summary}}</view>
+        <view class="stu-plan-ex" wx:if="{{item.exercises}}">{{item.exercises}}</view>
+      </view>
+      <button class="stu-text-btn" wx:if="{{planTotal > 2}}" bindtap="onTogglePlans" hover-class="none">{{plansExpanded ? '收起' : '展开全部 ' + planTotal + ' 个计划'}}</button>
+    </block>
 
     <view class="week-head">
       <button class="week-shift" data-dir="-1" bindtap="onShiftWeek" hover-class="none">‹</button>
@@ -34,16 +68,26 @@
       </button>
     </view>
 
-    <view class="day-heading">{{dayTitle}} · 训练内容</view>
-    <view class="day-card" wx:for="{{dayCards}}" wx:key="session_id">
-      <view class="day-card-title">
-        <text>{{item.title}}</text>
-        <text class="day-status" wx:if="{{item.statusLabel}}">{{item.statusLabel}}</text>
+    <view class="stu-section">
+      <view class="stu-section-title">{{dayTitle}} · 课后评价</view>
+      <view class="day-pager" wx:if="{{dayCards.length > 1}}">
+        <button class="day-pager-btn" data-dir="-1" bindtap="onShiftCard" hover-class="none" aria-label="上一条">‹</button>
+        <text>{{dayIndex + 1}}/{{dayCards.length}}</text>
+        <button class="day-pager-btn" data-dir="1" bindtap="onShiftCard" hover-class="none" aria-label="下一条">›</button>
       </view>
-      <view class="sub" wx:if="{{item.setLabel}}">{{item.setLabel}}</view>
-      <view class="day-note" wx:if="{{item.notePreview}}">{{item.notePreview}}</view>
     </view>
-    <view class="quiet-empty" wx:if="{{!dayCards.length}}">这一天没有训练记录。</view>
+    <view class="day-card" wx:if="{{dayCard}}">
+      <view class="day-card-title">
+        <view class="day-title-text">{{dayCard.title}}</view>
+        <text class="day-status">{{dayCard.setLabel}}{{dayCard.setLabel && dayCard.statusLabel ? ' · ' : ''}}{{dayCard.statusLabel}}</text>
+      </view>
+      <view class="day-note" wx:if="{{dayCard.notePreview}}">{{dayCard.notePreview}}</view>
+      <view class="day-note is-empty" wx:else>这次训练还没有课后评价。</view>
+      <view class="day-card-foot">
+        <button class="day-detail-btn" wx:if="{{dayCard.notePreview}}" bindtap="onOpenDetail" hover-class="none">详情 ›</button>
+      </view>
+    </view>
+    <view class="day-card is-empty" wx:else>这一天没有训练记录。</view>
   </block>
 
   <view class="quiet-empty" wx:if="{{!loading && !error && !selectedId}}">
@@ -99,7 +143,19 @@
   <view class="stu-dock">
     <button class="secondary" bindtap="goPlans">计划</button>
     <button class="secondary" bindtap="goRecord">记录</button>
-    <button class="secondary" bindtap="goProfile">档案</button>
+  </view>
+  <view class="detail-mask" wx:if="{{detail}}">
+    <view class="detail-backdrop" bindtap="onCloseDetail" catchtouchmove="swallow"></view>
+    <view class="detail-dialog" aria-role="dialog">
+      <view class="detail-head" catchtouchmove="swallow">
+        <view class="detail-title">课后评价详情</view>
+        <view class="detail-sub">{{dayTitle}} · {{detail.title}}{{detail.setLabel ? ' · ' + detail.setLabel : ''}}</view>
+      </view>
+      <scroll-view class="detail-scroll" scroll-y style="height:{{detailHeight}}rpx">
+        <text class="detail-body" user-select>{{detail.notePreview}}</text>
+      </scroll-view>
+      <button class="secondary detail-close" bindtap="onCloseDetail">关闭</button>
+    </view>
   </view>
   <bottom-nav active="students" />
 </view>

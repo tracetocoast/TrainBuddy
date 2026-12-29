@@ -63,31 +63,3 @@ it('failed data loads leave an explicit retry state instead of partial stale rec
   assert.equal(page.data.loading, false)
   assert.equal(page.data.sessions.length, 0)
 })
-
-it('coach diet review uses the meal type and preserves its retry key and unsent text on failure', async () => {
-  let page, failure = true
-  const requests = []
-  const app = { globalData: { session: { user: { userId: 'coach' } } }, toast() {} }
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../miniprogram/pages/student-profile/index.js'), 'utf8'), {
-    Page: value => { page = value }, getApp: () => app,
-    require: id => id.includes('diaryApi') ? { addFeedback: async (app, payload) => {
-      requests.push(payload)
-      if (failure) throw new Error('network')
-      return { data: {} }
-    } } : {}
-  })
-  page.setData = patch => Object.assign(page.data, patch)
-  page.reload = () => {}
-  page.setData({ studentId: 'student', localDate: '2026-10-22', mealFeedbackText: '午餐加入蔬菜', feedbackText: '其他草稿' })
-  const event = { currentTarget: { dataset: { type: 'meal' } } }
-  await page.onSubmitFeedback(event)
-  assert.equal(page.data.mealFeedbackText, '午餐加入蔬菜')
-  assert.equal(page.data.sendingFeedback, false)
-  failure = false
-  await page.onSubmitFeedback(event)
-  assert.equal(requests[0].targetType, 'meal')
-  assert.equal(requests[0].targetId, 'student|2026-10-22')
-  assert.equal(requests[0].idempotencyKey, requests[1].idempotencyKey)
-  assert.equal(page.data.mealFeedbackText, '')
-  assert.equal(page.data.feedbackText, '其他草稿')
-})

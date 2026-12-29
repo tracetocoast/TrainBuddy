@@ -5,7 +5,11 @@ const { reducedMotion } = require('../../utils/interaction')
 const bindingApi = require('../../services/bindingApi')
 const bookingApi = require('../../services/bookingApi')
 const trainingApi = require('../../services/trainingApi')
+const bodyMeasurementApi = require('../../services/bodyMeasurementApi')
+const { buildMetrics, buildPlans } = require('../../utils/studentOverview')
 const time = require('../../utils/time')
+
+const PLAN_PREVIEW = 2
 
 function weekdayOffset(dateKey) {
   const wd = time.toShanghaiParts(time.shanghaiLocalToMs(dateKey, '12:00')).weekday
@@ -59,14 +63,22 @@ function calendarView(sessions, weekAnchor, selectedDate, today) {
   const start = time.formatDateLabel(monday)
   const end = time.formatDateLabel(time.addDays(monday, 6))
   const selectedLabel = time.formatDateLabel(selectedDate)
+  const dayCards = (sessions || []).filter((item) => item.business_date === selectedDate)
   return {
     weekAnchor,
     selectedDate,
     weekDays,
     weekLabel: start.month + '月' + Number(start.day) + '日 – ' + end.month + '月' + Number(end.day) + '日',
     dayTitle: selectedLabel.month + '月' + Number(selectedLabel.day) + '日',
-    dayCards: (sessions || []).filter((item) => item.business_date === selectedDate)
+    dayCards,
+    dayIndex: 0,
+    dayCard: dayCards[0] || null,
+    detail: null
   }
+}
+
+function settle(load) {
+  return Promise.resolve().then(load)
 }
 
 function coachIdOf(app) {
@@ -83,6 +95,7 @@ function scopeSummary(scopes) {
     ['workout_self', '自主训练'],
     ['meal', '饮食'],
     ['body_state', '身体'],
+    ['body_metrics', '体重体脂'],
     ['special', '特殊']
   ]
   const on = keys.filter(([k]) => !!s[k]).map(([, label]) => label)
@@ -115,7 +128,18 @@ Page({
     weekDays: [],
     weekLabel: '',
     dayTitle: '',
-    dayCards: []
+    dayCards: [],
+    dayIndex: 0,
+    dayCard: null,
+    detail: null,
+    detailHeight: 96,
+    metrics: [],
+    bodyDenied: false,
+    overviewError: false,
+    planState: 'loading',
+    plans: [],
+    planTotal: 0,
+    plansExpanded: false
   },
 
   onLoad(query) {
@@ -191,6 +215,7 @@ Page({
 
         const list = bound || []
         const sessionsByStudent = {}
+        const rawByStudent = {}
         return Promise.all(
           list.map((b) =>
             trainingApi
@@ -207,6 +232,7 @@ Page({
                   (s) => s.status !== 'completed' && !s.shared_at && s.status !== 'abandoned'
                 )
                 sessionsByStudent[b.studentId] = slimSessions(sessions)
+                rawByStudent[b.studentId] = sessions
                 return this.presentStudent(b, {
                   pendingBookings: pendingByStudent[b.studentId] || 0,
                   pendingChanges: changeByStudent[b.studentId] || 0,
@@ -223,12 +249,14 @@ Page({
                 })
               )
           )
-        ).then((students) => ({ students, sessionsByStudent }))
+        ).then((students) => ({ students, sessionsByStudent, rawByStudent }))
       })
       .then((packed) => {
         if (generation !== this._reloadGeneration || !packed) return
         const all = packed.students
         this._sessionsByStudent = packed.sessionsByStudent
+        this._rawByStudent = packed.rawByStudent
+        this._classes = null
         const todoCount = all.filter((s) => s.needsAttention).length
         const today = time.todayKey()
         const chosen =
@@ -269,8 +297,127 @@ Page({
     return (this._sessionsByStudent && this._sessionsByStudent[studentId]) || []
   },
 
+  completedClasses() {
+    if (!this._classes) {
+      const app = getApp()
+      const coachId = coachIdOf(app)
+      const request = coachId
+        ? settle(() => bookingApi.listBookings(app, { coachId, status: ['completed'] })).then(
+            (res) => res.data || []
+          )
+        : Promise.reject(new Error('缺少教练身份'))
+      this._classes = request
+      request.catch(() => {
+        if (this._classes === request) this._classes = null
+      })
+    }
+    return this._classes
+  },
+
+  loadOverview(student) {
+    const app = getApp()
+    const studentId = student.studentId
+    const generation = (this._overviewGeneration = (this._overviewGeneration || 0) + 1)
+    const shared = !!(student.scopes && student.scopes.body_metrics)
+    const overview = {
+      studentId,
+      today: this.data.today || time.todayKey(),
+      sessions: (this._rawByStudent && this._rawByStudent[studentId]) || null,
+      plans: null,
+      planState: 'loading',
+      body: { state: shared ? 'loading' : 'denied' },
+      classCount: undefined
+    }
+    this._overview = overview
+    this.setData({ plansExpanded: false })
+    this.renderOverview()
+
+    const apply = (patch) => {
+      if (generation !== this._overviewGeneration) return
+      Object.assign(overview, patch)
+      this.renderOverview()
+    }
+    settle(() => trainingApi.listPlansForStudent(app, studentId)).then(
+      (res) => apply({ plans: res.data || [], planState: 'ready' }),
+      () => apply({ planState: 'error' })
+    )
+    this.completedClasses().then(
+      (rows) =>
+        apply({
+          classCount: rows.filter(
+            (row) => row.status === 'completed' && (row.student_id || row.studentId) === studentId
+          ).length
+        }),
+      () => apply({ classCount: null })
+    )
+    if (shared) {
+      settle(() => bodyMeasurementApi.coachSummary(studentId)).then(
+        (res) => apply({ body: { state: 'ready', data: res.data || {} } }),
+        (err) =>
+          apply({
+            body: { state: err && (err.code === 'CONSENT_REQUIRED' || err.code === 'FORBIDDEN') ? 'denied' : 'error' }
+          })
+      )
+    }
+  },
+
+  renderOverview() {
+    const overview = this._overview
+    if (!overview) return
+    const plans = buildPlans(overview.plans, overview.sessions, overview.today)
+    this.setData({
+      metrics: buildMetrics(overview),
+      bodyDenied: overview.body.state === 'denied',
+      overviewError: overview.body.state === 'error' || overview.classCount === null,
+      planState: overview.planState,
+      planTotal: plans.length,
+      plans: this.data.plansExpanded ? plans : plans.slice(0, PLAN_PREVIEW)
+    })
+  },
+
+  onRetryOverview() {
+    const student = (this.data.all || []).find((item) => item.studentId === this.data.selectedId)
+    if (student) this.loadOverview(student)
+  },
+
+  onTogglePlans() {
+    this.setData({ plansExpanded: !this.data.plansExpanded })
+    this.renderOverview()
+  },
+
+  goPlan(e) {
+    const id = e.currentTarget.dataset.id
+    if (!id || !this.requireStudent()) return
+    this.rememberStudent()
+    wx.navigateTo({ url: '/pages/plan-edit/index?id=' + id + '&view=1' })
+  },
+
+  onShiftCard(e) {
+    const cards = this.data.dayCards || []
+    const dir = Number(e.currentTarget.dataset.dir) || 0
+    if (cards.length < 2 || !dir) return
+    const dayIndex = (this.data.dayIndex + dir + cards.length) % cards.length
+    this.setData({ dayIndex, dayCard: cards[dayIndex] })
+  },
+
+  onOpenDetail() {
+    const card = this.data.dayCard
+    if (!card || !card.notePreview) return
+    // scroll-view 需要明确高度：按每行约 19 字估算，最高 640rpx
+    const lines = card.notePreview
+      .split('\n')
+      .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 19)), 0)
+    this.setData({ detail: card, detailHeight: Math.min(640, Math.max(96, lines * 48)), wheelOpen: false })
+  },
+
+  onCloseDetail() {
+    this.setData({ detail: null })
+  },
+
   showStudent(student) {
     if (!student) {
+      this._overviewGeneration = (this._overviewGeneration || 0) + 1
+      this._overview = null
       this.setData({
         selectedId: '',
         selectedName: '',
@@ -281,7 +428,13 @@ Page({
         weekDays: [],
         weekLabel: '',
         dayTitle: '',
-        dayCards: []
+        dayCards: [],
+        dayIndex: 0,
+        dayCard: null,
+        detail: null,
+        metrics: [],
+        plans: [],
+        planTotal: 0
       })
       return
     }
@@ -304,6 +457,7 @@ Page({
         calendarView(this.sessionsOf(student.studentId), weekAnchor, selectedDate, today)
       )
     )
+    this.loadOverview(student)
   },
 
   onToggleWheel() {
@@ -362,18 +516,6 @@ Page({
     if (!this.requireStudent()) return
     this.rememberStudent()
     wx.navigateTo({ url: '/pages/record/index' })
-  },
-
-  goProfile() {
-    if (!this.requireStudent()) return
-    this.rememberStudent()
-    wx.navigateTo({
-      url:
-        '/pages/student-profile/index?studentId=' +
-        this.data.selectedId +
-        '&name=' +
-        encodeURIComponent(this.data.selectedName || '')
-    })
   },
 
   goInvite() {

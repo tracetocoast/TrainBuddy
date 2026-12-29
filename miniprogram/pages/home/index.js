@@ -271,16 +271,13 @@ Page({
     wx.navigateTo({ url: '/pages/exercises/index' })
   },
 
-  goStudentProfile(e) {
+  goStudent(e) {
     const studentId = e.currentTarget.dataset.id
-    const name = e.currentTarget.dataset.student || ''
-    wx.navigateTo({
-      url:
-        '/pages/student-profile/index?studentId=' +
-        studentId +
-        '&name=' +
-        encodeURIComponent(name)
-    })
+    if (!studentId) return
+    const app = getApp()
+    app.globalData.activeSubjectId = studentId
+    app.globalData.student = e.currentTarget.dataset.student || ''
+    this.goStudents()
   },
 
   goBooking() {
@@ -394,13 +391,21 @@ function summarizeStudent(student, sessions, today, completedBookings) {
     weekBar: Math.min(100, weekCount * 25),
     pendingReview,
     inactive,
+    lastDate: lastDate || '',
     newThisMonth: !!boundDate && boundDate.slice(0, 7) === String(today || '').slice(0, 7)
   }
 }
 
 function compareStudents(a, b) {
+  const aDate = a.lastDate || ''
+  const bDate = b.lastDate || ''
+  if (aDate !== bDate) {
+    if (!aDate) return 1
+    if (!bDate) return -1
+    return String(bDate).localeCompare(String(aDate))
+  }
   const rank = (row) => (row.pendingReview ? 0 : row.inactive ? 1 : 2)
-  return rank(a) - rank(b) || b.weekCount - a.weekCount || String(a.name).localeCompare(String(b.name), 'zh')
+  return rank(a) - rank(b) || String(a.name).localeCompare(String(b.name), 'zh')
 }
 
 function companionStorageKey(userId) { return 'trainbuddy-home-companion:' + String(userId || '') }

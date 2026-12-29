@@ -3,6 +3,7 @@ const CONSENT_CATEGORIES = [
   { key: 'workout_self', label: '自主训练' },
   { key: 'meal', label: '饮食' },
   { key: 'body_state', label: '身体状态' },
+  { key: 'body_metrics', label: '体重与体脂' },
   { key: 'special', label: '特殊情况' },
   { key: 'posture_report', label: '体态报告' },
   { key: 'raw_photo', label: '原始照片' }

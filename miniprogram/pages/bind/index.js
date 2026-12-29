@@ -12,6 +12,7 @@ Page({
       workout_self: true,
       meal: false,
       body_state: true,
+      body_metrics: false,
       special: false,
       posture_report: false,
       raw_photo: false

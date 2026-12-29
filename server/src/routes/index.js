@@ -1536,7 +1536,12 @@ function buildRouter() {
     }
   })
 
-  // 身体测量独立保存，不继承日记或教练的共享权限。
+  // 完整身体测量仅本人可见；教练摘要需学员单独授权 body_metrics。
+  r.get('/coach/students/:id/body-summary', authRequired, (req, res, next) => {
+    try { ok(res, bodyMeasurementService.coachSummary(req.app.locals.store.state, req.actor, req.params.id)) }
+    catch (error) { next(error) }
+  })
+
   r.get('/body-measurements', authRequired, (req, res, next) => {
     try { ok(res, bodyMeasurementService.list(req.app.locals.store.state, req.actor, req.query)) }
     catch (error) { next(error) }

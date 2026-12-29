@@ -1,6 +1,7 @@
 const { AppError } = require('../lib/errors')
 const time = require('../lib/time')
 const { makeId } = require('../lib/ids')
+const { assertCoachReadStudent } = require('../lib/permission')
 
 // 数据输入边界，不代表健康范围或诊断阈值。
 const limits = {
@@ -95,4 +96,23 @@ function save(state, actor, date, body) {
   return record
 }
 
-module.exports = { list, save, append }
+function latestMetric(rows, key) {
+  const points = rows.filter(row => row.values && row.values[key] != null)
+  if (!points.length) return null
+  const latest = points[points.length - 1]
+  const previous = points[points.length - 2]
+  return {
+    value: latest.values[key],
+    date: latest.date,
+    delta: previous ? Math.round((latest.values[key] - previous.values[key]) * 100) / 100 : null
+  }
+}
+
+// 教练只读摘要：需学员单独授权 body_metrics，仅返回最近的体重、体脂及较上次变化。
+function coachSummary(state, actor, studentId) {
+  assertCoachReadStudent(state, actor.userId, studentId, 'body_metrics')
+  const rows = list(state, { userId: studentId })
+  return { weight: latestMetric(rows, 'weight'), bodyFat: latestMetric(rows, 'bodyFat') }
+}
+
+module.exports = { list, save, append, coachSummary }
