@@ -15,6 +15,7 @@ miniprogram_npm/
 # API 本地数据
 server/data/
 server/data/*.json
+server/data/objects/
 *.tmp
 server/src/data/exercise-instructions-zh.progress.json
 server/src/data/*.tmp

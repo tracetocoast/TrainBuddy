@@ -6,7 +6,7 @@ const time = require('../src/lib/time')
 describe('coach schedule rules editor', () => {
   let ctx
   before(async () => {
-    ctx = createTestApp()
+    ctx = await createTestApp()
     await ctx.ready
   })
   after(async () => {

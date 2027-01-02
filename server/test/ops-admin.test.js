@@ -12,7 +12,7 @@ describe('ops admin', () => {
   let applicant
 
   before(async () => {
-    ctx = createTestApp()
+    ctx = await createTestApp()
     ops = await ctx.login('ops_admin')
     stu = await ctx.login('student_only')
     applicant = await ctx.login('student_claim_coach')

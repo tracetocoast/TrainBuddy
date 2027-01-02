@@ -13,7 +13,7 @@ describe('nutrition_scan · meal item share · auto sync', () => {
 
   before(async () => {
     process.env.AI_PROVIDER = 'mock'
-    ctx = createTestApp()
+    ctx = await createTestApp()
     coach = await ctx.login('coach_approved')
     stu = await ctx.login('student_only')
     await ctx.bindStudent(stu.sessionToken, {

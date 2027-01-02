@@ -1,5 +1,6 @@
 const { fail } = require('../lib/errors')
 const time = require('../lib/time')
+const { findSession } = require('../services/authService')
 
 function authRequired(req, res, next) {
   const header = req.headers.authorization || ''
@@ -9,7 +10,7 @@ function authRequired(req, res, next) {
   if (!token) return next(failWrap('UNAUTHORIZED', '未登录'))
 
   const store = req.app.locals.store.state
-  const sess = store.sessions[token]
+  const sess = findSession(store, token)
   if (!sess || sess.expiresAt < time.nowMs()) {
     return next(failWrap('UNAUTHORIZED', '登录已失效'))
   }

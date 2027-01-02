@@ -51,7 +51,10 @@ function idempotency() {
           response: payload,
           expiresAt: time.nowMs() + config.idempotencyTtlMs
         }
-        store.persist()
+        Promise.resolve(store.persist())
+          .then(() => originalJson(payload))
+          .catch(() => originalJson(payload))
+        return payload
       }
       return originalJson(payload)
     }

@@ -8,7 +8,7 @@ const { createTestApp } = require('./helpers')
 describe('AC03–09 booking', () => {
   let ctx
   before(async () => {
-    ctx = createTestApp()
+    ctx = await createTestApp()
   })
   after(async () => {
     await ctx.cleanup()

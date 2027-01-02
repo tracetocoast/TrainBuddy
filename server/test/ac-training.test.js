@@ -11,7 +11,7 @@ describe('AC10 / AC15–21 training', () => {
   let stu
 
   before(async () => {
-    ctx = createTestApp()
+    ctx = await createTestApp()
     coach = await ctx.login('coach_approved')
     stu = await ctx.login('student_only')
     await ctx.bindStudent(stu.sessionToken, {

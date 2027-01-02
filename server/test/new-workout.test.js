@@ -22,7 +22,7 @@ test('free session resumes unfinished work, adds/removes groups and persists gro
 })
 const { createTestApp } = require('./helpers')
 test('training saves only the requested fields, keeps null distinct from zero, and requires undo before editing a completed set', async () => {
-  const ctx = createTestApp()
+  const ctx = await createTestApp()
   try {
     const { sessionToken: token } = await ctx.login('student_only')
     const create = await ctx.request('POST', '/api/v1/sessions', { token, body: { source_type: 'manual' } })
@@ -54,7 +54,7 @@ test('training saves only the requested fields, keeps null distinct from zero, a
   }
 })
 test('starting a separate workout preserves old work and handles retries without duplicate drafts', async () => {
-  const ctx = createTestApp()
+  const ctx = await createTestApp()
   try {
     const { sessionToken: token } = await ctx.login('student_only')
     const url = '/api/v1/sessions'
@@ -81,7 +81,7 @@ test('starting a separate workout preserves old work and handles retries without
   }
 })
 test('HTTP free training, group mutation, type persistence and unauthenticated denial',async()=>{
- const ctx=createTestApp()
+ const ctx=await createTestApp()
  try{
   const login=await ctx.login('student_only'),token=login.sessionToken
   const created=await ctx.request('POST','/api/v1/sessions',{token,body:{source_type:'manual'},headers:{'Idempotency-Key':'free-test'}})

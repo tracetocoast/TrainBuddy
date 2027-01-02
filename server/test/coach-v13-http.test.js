@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const { createTestApp } = require('./helpers')
 
 test('real HTTP: coach history respects binding and private notes; creation replay requires fresh session read', async () => {
-  const ctx = createTestApp()
+  const ctx = await createTestApp()
   try {
     const student = await ctx.login('student_only'), coach = await ctx.login('coach_approved'), other = await ctx.login('coach_b')
     await ctx.bindStudent(student.sessionToken)

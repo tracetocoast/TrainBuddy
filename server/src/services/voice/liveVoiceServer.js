@@ -1,6 +1,7 @@
 const { WebSocketServer } = require('ws')
 const time = require('../../lib/time')
 const qwen = require('./adapters/qwen')
+const { findSession } = require('../authService')
 
 function readToken(req) {
   const header = req.headers.authorization || ''
@@ -16,7 +17,7 @@ function readToken(req) {
 
 function actorFromToken(store, token) {
   if (!token) return null
-  const sess = store.sessions[token]
+  const sess = findSession(store, token)
   if (!sess || sess.expiresAt < time.nowMs()) return null
   const user = store.users.find((u) => u.userId === sess.userId)
   if (!user || user.status !== 'active') return null

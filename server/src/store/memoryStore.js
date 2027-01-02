@@ -6,56 +6,7 @@
 const fs = require('fs')
 const path = require('path')
 const config = require('../config')
-
-function emptyState() {
-  return {
-    users: [],
-    userRoles: [],
-    sessions: {}, // token -> { userId, createdAt, expiresAt }
-    invitations: [],
-    bindings: [],
-    friends: { invitations: [], relations: [], comments: [] },
-    schedule: {
-      rulesByCoach: {},
-      exceptions: [],
-      bookings: [],
-      changes: []
-    },
-    training: {
-      plans: [],
-      planRevisions: [],
-      sessions: [],
-      finalizeKeys: {}
-    },
-    diary: {
-      dailyLogs: [],
-      meals: [],
-      waters: [],
-      bodyStates: [],
-      feedbacks: [],
-      dayShares: {}
-    },
-    notifications: [],
-    voice: { tasks: [], mergeLog: [] },
-    media: { assets: [], cleanupTasks: [] },
-    ai: { tasks: [], ledger: [], callbackDedup: {} },
-    posture: { reports: [] },
-    goals: { groups: [] },
-    consultations: [],
-    nutritionPrefs: {},
-    entitlements: {
-      balances: [],
-      ledger: [],
-      subscriptions: []
-    },
-    outbox: [],
-    ops: { audits: [], config: {} },
-    idempotency: {},
-    exerciseMeta: { favorites: {}, reviews: {} },
-    customExercises: [],
-    seeded: false
-  }
-}
+const { emptyState } = require('./emptyState')
 
 class MemoryStore {
   constructor(filePath) {

@@ -13,7 +13,7 @@ describe('AC11–14 voice structure & merge', () => {
   let sessionId
 
   before(async () => {
-    ctx = createTestApp()
+    ctx = await createTestApp()
     coach = await ctx.login('coach_approved')
     stu = await ctx.login('student_only')
     await ctx.bindStudent(stu.sessionToken, { workout_self: true })

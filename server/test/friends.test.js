@@ -1,13 +1,13 @@
 const { describe, it, beforeEach, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const { createTestApp } = require('./helpers')
-const { MemoryStore } = require('../src/store/memoryStore')
+const { openMysqlStore } = require('../src/store/mysqlStore')
 const service = require('../src/services/friendService')
 
 describe('Friends: mutual consent, recent training, comments and revocation', () => {
   let ctx, a, b, stranger
   beforeEach(async () => {
-    ctx = createTestApp()
+    ctx = await createTestApp()
     a = await ctx.login('student_only')
     b = await ctx.login('student_claim_coach')
     stranger = await ctx.login('coach_approved')
@@ -77,8 +77,9 @@ describe('Friends: mutual consent, recent training, comments and revocation', ()
     assert.equal(own.body.data.received[0].comments[0].text, body.text)
     assert.equal((await request('POST', '/' + id + '/comments', stranger, body)).status, 403)
     assert.equal((await request('POST', '/' + id + '/comments', b, { sessionId: 'old', text: '太早了', key: 'old' })).status, 403)
-    const restored = new MemoryStore(ctx.store.filePath)
+    const restored = await openMysqlStore({ database: ctx.store.database })
     assert.equal(service.feed(restored.state, { userId: 'u_stu_001' }, id).received[0].comments.length, 1)
+    await restored.close()
   })
 
   it('either member can revoke access immediately, including retries of earlier comments', async () => {

@@ -130,9 +130,12 @@ function listBoundStudents(state, coachUserId) {
     }))
 }
 
-function requestMediaAccess(state, { assetId, subjectId, viewerId, purpose }) {
+function requestMediaAccess(state, { assetId, subjectId, viewerId, purpose, req }) {
+  const mediaService = require('./mediaService')
+  const asset = ((state.media && state.media.assets) || []).find((row) => row.id === assetId)
   if (viewerId === subjectId) {
-    return { url: 'https://mock.signed.local/' + assetId + '?self=1', expiresIn: 300 }
+    const access = asset ? mediaService.signedUrl(asset, 'self', req) : { url: '', expires_in: 300 }
+    return { url: access.url, expiresIn: access.expires_in || 300 }
   }
   const b = state.bindings.find(
     (x) =>
@@ -147,9 +150,10 @@ function requestMediaAccess(state, { assetId, subjectId, viewerId, purpose }) {
   if (purpose === 'raw_photo' && !(b.scopes && b.scopes.raw_photo)) {
     throw new AppError('CONSENT_REQUIRED', '尚未授权原始照片')
   }
+  const access = asset ? mediaService.signedUrl(asset, 'coach', req) : { url: '', expires_in: 300 }
   return {
-    url: 'https://mock.signed.local/' + assetId + '?exp=' + (time.nowMs() + 300000),
-    expiresIn: 300
+    url: access.url,
+    expiresIn: access.expires_in || 300
   }
 }
 

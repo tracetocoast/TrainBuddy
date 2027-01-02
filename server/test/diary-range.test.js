@@ -35,7 +35,7 @@ describe('diary lookback API', () => {
   let coach
 
   before(async () => {
-    ctx = createTestApp()
+    ctx = await createTestApp()
     student = await ctx.login('student_only')
     coach = await ctx.login('coach_approved')
     await ctx.bindStudent(student.sessionToken, { meal: true, body_state: true, special: false, workout_self: true })

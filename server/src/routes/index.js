@@ -164,7 +164,8 @@ function buildRouter() {
           assetId: req.body.assetId,
           subjectId: req.body.subjectId,
           viewerId: req.actor.userId,
-          purpose: req.body.purpose
+          purpose: req.body.purpose,
+          req
         })
       )
     } catch (e) {
@@ -176,7 +177,7 @@ function buildRouter() {
   r.post('/media/upload-intents', authRequired, async (req, res, next) => {
     try {
       const data = await req.app.locals.store.tx((state) =>
-        mediaService.createUploadIntent(state, req.actor, req.body || {})
+        mediaService.createUploadIntent(state, req.actor, req.body || {}, req)
       )
       ok(res, data)
     } catch (e) {
@@ -186,7 +187,7 @@ function buildRouter() {
 
   r.post('/media/:id/complete', authRequired, async (req, res, next) => {
     try {
-      const data = await req.app.locals.store.tx((state) =>
+      const data = await req.app.locals.store.tx(async (state) =>
         mediaService.completeUpload(state, req.actor, req.params.id, req.body || {})
       )
       ok(res, data)
@@ -200,7 +201,8 @@ function buildRouter() {
       ok(
         res,
         mediaService.getAccess(req.app.locals.store.state, req.actor, req.params.id, {
-          purpose: req.query.purpose
+          purpose: req.query.purpose,
+          req
         })
       )
     } catch (e) {
@@ -210,7 +212,7 @@ function buildRouter() {
 
   r.delete('/media/:id', authRequired, async (req, res, next) => {
     try {
-      const data = await req.app.locals.store.tx((state) =>
+      const data = await req.app.locals.store.tx(async (state) =>
         mediaService.deleteMedia(state, req.actor, req.params.id)
       )
       ok(res, data)
@@ -258,10 +260,15 @@ function buildRouter() {
     try {
       ok(
         res,
-        aiTaskService.listTasks(req.app.locals.store.state, req.actor, {
-          mode: req.query.mode,
-          type: req.query.type
-        })
+        aiTaskService.listTasks(
+          req.app.locals.store.state,
+          req.actor,
+          {
+            mode: req.query.mode,
+            type: req.query.type
+          },
+          req
+        )
       )
     } catch (e) {
       next(e)
@@ -270,7 +277,7 @@ function buildRouter() {
 
   r.get('/ai-tasks/:id', authRequired, (req, res, next) => {
     try {
-      ok(res, aiTaskService.getTask(req.app.locals.store.state, req.actor, req.params.id))
+      ok(res, aiTaskService.getTask(req.app.locals.store.state, req.actor, req.params.id, req))
     } catch (e) {
       next(e)
     }
@@ -358,7 +365,7 @@ function buildRouter() {
 
   r.get('/goal-groups/:id', authRequired, (req, res, next) => {
     try {
-      ok(res, aiTaskService.getGoalGroup(req.app.locals.store.state, req.actor, req.params.id))
+      ok(res, aiTaskService.getGoalGroup(req.app.locals.store.state, req.actor, req.params.id, req))
     } catch (e) {
       next(e)
     }

@@ -76,7 +76,7 @@ describe('Qwen live ASR proxy', () => {
     process.env.QWEN_ASR_API_KEY = 'test-live-key'
     process.env.QWEN_ASR_WS_URL = fakeUrl
     process.env.QWEN_ASR_MODEL = 'qwen-audio-3.1-asr-flash-streaming'
-    ctx = createTestApp()
+    ctx = await createTestApp()
     await ctx.ready
   })
 

@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm')
 const {createTestApp}=require('./helpers')
 
 test('schedule exceptions require owning coach and validate time without mutating on failure',async()=>{
-  const ctx=createTestApp()
+  const ctx=await createTestApp()
   try{
     const student=await ctx.login('student_only'),coach=await ctx.login('coach_approved')
     const body={startAt:Date.now()+86400000,endAt:Date.now()+90000000,type:'closed',reason:'isolated regression'}

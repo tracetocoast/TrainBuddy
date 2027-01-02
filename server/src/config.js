@@ -5,6 +5,29 @@ module.exports = {
   timezone: 'Asia/Shanghai',
   dataDir: path.join(__dirname, '..', 'data'),
   storeFile: path.join(__dirname, '..', 'data', 'store.json'),
+  mysql: {
+    host: process.env.MYSQL_HOST || '127.0.0.1',
+    port: Number(process.env.MYSQL_PORT || 3307),
+    user: process.env.MYSQL_USER || 'trainbuddy',
+    password: process.env.MYSQL_PASSWORD || 'trainbuddy_local',
+    database: process.env.MYSQL_DATABASE || 'trainbuddy',
+    adminUser: process.env.MYSQL_ADMIN_USER || process.env.MYSQL_USER || 'trainbuddy',
+    adminPassword:
+      process.env.MYSQL_ADMIN_PASSWORD ||
+      process.env.MYSQL_ROOT_PASSWORD ||
+      process.env.MYSQL_PASSWORD ||
+      'trainbuddy_local'
+  },
+  mediaStorage: {
+    mode: process.env.MEDIA_STORAGE || 'local',
+    localDir: path.join(__dirname, '..', 'data', 'objects'),
+    publicBaseUrl: process.env.MEDIA_PUBLIC_BASE_URL || '',
+    cdnHost: process.env.COS_CDN_HOST || '',
+    bucket: process.env.COS_BUCKET || '',
+    region: process.env.COS_REGION || '',
+    secretId: process.env.COS_SECRET_ID || '',
+    secretKey: process.env.COS_SECRET_KEY || ''
+  },
   /** mock 会话 token 前缀；正式环境换微信 code 换 session */
   sessionTtlMs: 7 * 24 * 3600 * 1000,
   idempotencyTtlMs: 24 * 3600 * 1000,

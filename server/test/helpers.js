@@ -1,32 +1,33 @@
-const path = require('path')
-const os = require('os')
-const fs = require('fs')
 const http = require('http')
-const { createApp } = require('../src/app')
+const { createApp, prepareStore } = require('../src/app')
 const { attachLiveVoice } = require('../src/services/voice/liveVoiceServer')
-const { MemoryStore } = require('../src/store/memoryStore')
-const { seed } = require('../src/seed')
+const { openMysqlStore } = require('../src/store/mysqlStore')
 const time = require('../src/lib/time')
 const config = require('../src/config')
 
-function createTestApp() {
-  const file = path.join(
-    os.tmpdir(),
-    'tb_' + Date.now() + '_' + Math.random().toString(16).slice(2) + '.json'
-  )
-  const store = new MemoryStore(file)
-  store.reset()
-  seed(store)
-  const app = createApp({ store })
-  const server = http.createServer(app)
-  const liveWss = attachLiveVoice(server, () => app.locals.store)
+async function createTestApp() {
+  let store
+  let app
+  let server
+  let liveWss
   let port
-  const ready = new Promise((resolve) => {
-    server.listen(0, '127.0.0.1', () => {
-      port = server.address().port
-      resolve()
+  const dbName =
+    'tb_t_' + Date.now().toString(36) + '_' + Math.random().toString(16).slice(2, 8)
+
+  const ready = (async () => {
+    store = await openMysqlStore({ database: dbName })
+    await store.reset()
+    await prepareStore(store)
+    app = createApp({ store })
+    server = http.createServer(app)
+    liveWss = attachLiveVoice(server, () => app.locals.store)
+    await new Promise((resolve) => {
+      server.listen(0, '127.0.0.1', () => {
+        port = server.address().port
+        resolve()
+      })
     })
-  })
+  })()
 
   async function request(method, url, opts = {}) {
     await ready
@@ -99,18 +100,48 @@ function createTestApp() {
   }
 
   function cleanup() {
-    return new Promise((resolve) => {
-      try { liveWss.close() } catch (_) {}
-      server.close(() => {
-        try {
-          fs.unlinkSync(file)
-        } catch (_) {}
-        resolve()
-      })
-    })
+    return ready
+      .catch(() => {})
+      .then(
+        () =>
+          new Promise((resolve) => {
+            try {
+              if (liveWss) liveWss.close()
+            } catch (_) {}
+            const finish = async () => {
+              try {
+                if (store) await store.dropDatabase()
+              } catch (_) {}
+              resolve()
+            }
+            if (server) server.close(() => finish())
+            else finish()
+          })
+      )
   }
 
-  return { app, store, server, request, login, findOpenSlot, bindStudent, cleanup, time, config, ready, getPort: () => port }
+  await ready
+
+  return {
+    get app() {
+      return app
+    },
+    get store() {
+      return store
+    },
+    get server() {
+      return server
+    },
+    request,
+    login,
+    findOpenSlot,
+    bindStudent,
+    cleanup,
+    time,
+    config,
+    ready,
+    getPort: () => port
+  }
 }
 
 module.exports = { createTestApp, time, config }

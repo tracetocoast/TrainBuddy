@@ -12,7 +12,7 @@ const root = path.resolve(__dirname, '../../miniprogram')
 const flush = () => new Promise((resolve) => setTimeout(resolve, 20))
 
 test('coach body summary needs its own consent and exposes only weight and body fat', async () => {
-  const ctx = createTestApp()
+  const ctx = await createTestApp()
   try {
     const student = await ctx.login('student_only')
     const coach = await ctx.login('coach_approved')

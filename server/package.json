@@ -7,9 +7,9 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test test/*.test.js",
+    "test": "node --test --test-concurrency=4 test/*.test.js",
     "seed": "node src/seed-cli.js",
-    "reset": "rm -f data/store.json && node src/seed-cli.js"
+    "reset": "node src/seed-cli.js"
   },
   "engines": {
     "node": ">=18"
@@ -17,6 +17,8 @@
   "dependencies": {
     "cors": "^2.8.5",
     "express": "^4.21.2",
+    "cos-nodejs-sdk-v5": "^2.14.6",
+    "mysql2": "^3.14.1",
     "uuid": "^11.1.0",
     "ws": "^8.22.0"
   }

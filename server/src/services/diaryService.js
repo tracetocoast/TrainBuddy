@@ -157,12 +157,23 @@ function getDailyView(app, studentId, localDate) {
       }
     })
 
+  const mediaService = require('./mediaService')
+  const mealRows = meals.map((meal) => {
+    const row = Object.assign({}, meal)
+    if (meal.mediaId) {
+      try {
+        row.photoUrl = mediaService.getAccess(app.globalData, { userId: studentId }, meal.mediaId).url
+      } catch (_) {}
+    }
+    return row
+  })
+
   return Promise.resolve({
     data: {
       localDate,
       restDay: !!(log && log.restDay),
       note: (log && log.note) || '',
-      meals,
+      meals: mealRows,
       waterTotalMl: waterTotal,
       waterRecords: waters,
       bodyState: body || null,

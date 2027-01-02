@@ -6,7 +6,7 @@ describe('coach reviews the student session instead of a separate sheet', () => 
   let ctx, coach, student, other
 
   before(async () => {
-    ctx = createTestApp()
+    ctx = await createTestApp()
     coach = await ctx.login('coach_approved')
     student = await ctx.login('student_only')
     other = await ctx.login('coach_b')

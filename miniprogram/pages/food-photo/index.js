@@ -378,20 +378,16 @@ Page({
 
     this.setData({ busy: true, error: '', phase: 'scanning', saveMessage: '' })
     try {
-      let imageBase64 = null
-      if (mode === 'real') {
-        imageBase64 = await this.readPhotoBase64(this.data.photo)
-      }
-
-      const intent = await aiApi.createUploadIntent({
-        purpose: 'nutrition_input',
-        mime: 'image/jpeg',
-        size: this.data.photoSize || 100000,
-        is_demo: mode === 'demo'
-      })
-      const asset = await aiApi.completeUpload(intent.media_id, {
-        quality: { has_food: true }
-      })
+      const asset = await aiApi.uploadAndComplete(
+        mode === 'real' ? this.data.photo : '',
+        {
+          purpose: 'nutrition_input',
+          mime: 'image/jpeg',
+          size: this.data.photoSize || 100000,
+          is_demo: mode === 'demo'
+        },
+        { quality: { has_food: true } }
+      )
       const mediaId = asset.media_id
       this.setData({ mediaId })
 
@@ -399,7 +395,10 @@ Page({
         media_id: mediaId,
         quality_hints: { has_food: true }
       }
-      if (imageBase64) input.image_base64 = imageBase64
+      if (mode === 'real' && !mediaId) {
+        const imageBase64 = await this.readPhotoBase64(this.data.photo)
+        if (imageBase64) input.image_base64 = imageBase64
+      }
 
       const task = await aiApi.createAiTask(
         {

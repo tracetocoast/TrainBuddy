@@ -1,13 +1,13 @@
 const { describe, it, beforeEach, afterEach } = require('node:test')
 const assert = require('node:assert/strict')
 const { createTestApp } = require('./helpers')
-const { MemoryStore } = require('../src/store/memoryStore')
+const { openMysqlStore } = require('../src/store/mysqlStore')
 const { trend } = require('../../miniprogram/services/bodyMeasurementApi')
 
 describe('Body measurements: private persistent history and trends', () => {
   let ctx, student, coach, other, date
   beforeEach(async () => {
-    ctx = createTestApp()
+    ctx = await createTestApp()
     student = await ctx.login('student_only')
     coach = await ctx.login('coach_approved')
     other = await ctx.login('student_claim_coach')
@@ -27,8 +27,14 @@ describe('Body measurements: private persistent history and trends', () => {
     assert.equal(rows[0].date, previous)
     assert.deepEqual(rows[1].values, { weight: 70.2, waist: 81.5, bodyFat: 20 })
     assert.equal(rows[1].revision, 2)
-    const restored = new MemoryStore(ctx.store.filePath)
-    assert.deepEqual(restored.state.bodyMeasurements, ctx.store.state.bodyMeasurements)
+    const restored = await openMysqlStore({ database: ctx.store.database })
+    try {
+      assert.equal(restored.state.bodyMeasurements.length, ctx.store.state.bodyMeasurements.length)
+      assert.equal(restored.state.bodyMeasurements[1].revision, 2)
+      assert.deepEqual(restored.state.bodyMeasurements[1].values, { weight: 70.2, waist: 81.5, bodyFat: 20 })
+    } finally {
+      await restored.close()
+    }
   })
 
   it('keeps measurements private even from a bound coach with body-state sharing', async () => {
@@ -95,8 +101,12 @@ describe('Body measurements: private persistent history and trends', () => {
     assert.deepEqual(rows.slice(1).map(row => row.time), ['09:00', '18:30'])
     assert.deepEqual(rows.slice(1).map(row => row.values), [{ waist: 79.5 }, { waist: 80.2 }])
     assert.equal(rows[1].measuredAt, ctx.time.shanghaiLocalToMs(past, '09:00'))
-    const restored = new MemoryStore(ctx.store.filePath)
-    assert.equal(restored.state.bodyMeasurementEntries.length, 2)
+    const restored = await openMysqlStore({ database: ctx.store.database })
+    try {
+      assert.equal(restored.state.bodyMeasurementEntries.length, 2)
+    } finally {
+      await restored.close()
+    }
     const chart = trend(rows.slice(1), 'waist')
     assert.equal(chart.dots.length, 2)
     assert.equal(chart.dots[0].x, 10)

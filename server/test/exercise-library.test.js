@@ -6,7 +6,7 @@ const { IMAGE_COMMIT, exerciseImageUrl } = require('../src/lib/exerciseImage')
 
 describe('exercise library import', () => {
   test('seed is idempotent by sourceId and keeps pending items out of the student catalog', async () => {
-    const ctx = createTestApp()
+    const ctx = await createTestApp()
     try {
       const first = exerciseService.seedExerciseCatalog(ctx.store.state)
       const second = exerciseService.seedExerciseCatalog(ctx.store.state)
@@ -28,7 +28,7 @@ describe('exercise library import', () => {
   })
 
   test('search, body part, equipment filters and facets work', async () => {
-    const ctx = createTestApp()
+    const ctx = await createTestApp()
     try {
       const student = await ctx.login('student_only', 'student')
       const barbell = await ctx.request('GET', '/api/v1/exercises?search=Barbell%20Curl&limit=20', { token: student.sessionToken })
@@ -60,7 +60,7 @@ describe('exercise library import', () => {
   })
 
   test('detail returns Chinese name, steps, CDN image; old curated ids are gone; pending is hidden', async () => {
-    const ctx = createTestApp()
+    const ctx = await createTestApp()
     try {
       const student = await ctx.login('student_only', 'student')
       const listed = await ctx.request('GET', '/api/v1/exercises?search=Barbell%20Deadlift&limit=5', { token: student.sessionToken })
@@ -72,7 +72,8 @@ describe('exercise library import', () => {
       assert.ok(/[\u4e00-\u9fff]/.test(detail.body.data.name))
       assert.ok(detail.body.data.instructions.every((line) => /[\u4e00-\u9fff]/.test(line)))
       assert.equal(detail.body.data.instructions[0], '站在装有杠铃片的杠铃前。')
-      assert.ok(detail.body.data.imageUrl.indexOf('https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@' + IMAGE_COMMIT) === 0)
+      assert.ok(detail.body.data.imageUrl.indexOf('/media/public/exercises/') >= 0 || detail.body.data.imageUrl.indexOf('/exercises/') >= 0)
+      assert.equal(detail.body.data.imageUrl.indexOf('cdn.jsdelivr.net'), -1)
       assert.equal(detail.body.data.imageUrl, exerciseImageUrl(detail.body.data.mediaRef))
       assert.equal(detail.body.data.reviewStatus, 'approved')
 
@@ -91,7 +92,7 @@ describe('exercise library import', () => {
   })
 
   test('custom exercises in store never appear in the public teaching list', async () => {
-    const ctx = createTestApp()
+    const ctx = await createTestApp()
     try {
       ctx.store.state.customExercises.push({
         id: 'custom_secret',

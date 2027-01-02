@@ -1,0 +1,27 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: trainbuddy-mysql
+    restart: unless-stopped
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: trainbuddy_root_local
+      MYSQL_DATABASE: trainbuddy
+      MYSQL_USER: trainbuddy
+      MYSQL_PASSWORD: trainbuddy_local
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max-connections=300
+    volumes:
+      - trainbuddy_mysql:/var/lib/mysql
+      - ./docker/mysql-init.sql:/docker-entrypoint-initdb.d/01-grants.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-ptrainbuddy_root_local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  trainbuddy_mysql:

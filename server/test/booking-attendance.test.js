@@ -42,7 +42,7 @@ test('setAttendance uses a distinct idempotency key per attendance status', asyn
 })
 
 test('starting then completing a class does not trip idempotency conflict', async () => {
-  const ctx = createTestApp()
+  const ctx = await createTestApp()
   try {
     const coach = await ctx.login('coach_approved')
     const stu = await ctx.login('student_only')

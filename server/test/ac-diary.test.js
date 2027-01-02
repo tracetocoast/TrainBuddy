@@ -12,7 +12,7 @@ describe('AC22–25 diary & growth', () => {
   let date
 
   before(async () => {
-    ctx = createTestApp()
+    ctx = await createTestApp()
     coach = await ctx.login('coach_approved')
     stu = await ctx.login('student_only')
     date = ctx.time.todayKey()

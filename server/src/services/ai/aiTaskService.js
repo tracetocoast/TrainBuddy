@@ -153,6 +153,9 @@ async function processNutritionTask(state, task, body) {
 
   const qualityHints = input.quality_hints || input.qualityHints || asset.quality || {}
   let imageBase64 = input.image_base64 || input.imageBase64 || null
+  if (!imageBase64) {
+    imageBase64 = await mediaService.readAssetBase64(state, mediaId)
+  }
   let imageUrl = input.image_url || input.imageUrl || null
   // 本地 mock 签名 URL 外网模型无法拉取，且会触发「only support text」类错误；有 base64 时优先用
   if (imageUrl && /mock\.(signed|upload)\.local/i.test(imageUrl)) {
@@ -251,8 +254,10 @@ async function processPostureTask(state, task, body) {
   )
   const forcePelvicUnable = !!(input.force_pelvic_unable || body.force_pelvic_unable)
 
-  const frontImageBase64 = input.front_image_base64 || input.frontImageBase64 || null
-  const sideImageBase64 = input.side_image_base64 || input.sideImageBase64 || null
+  let frontImageBase64 = input.front_image_base64 || input.frontImageBase64 || null
+  let sideImageBase64 = input.side_image_base64 || input.sideImageBase64 || null
+  if (!frontImageBase64 && frontId) frontImageBase64 = await mediaService.readAssetBase64(state, frontId)
+  if (!sideImageBase64 && sideId) sideImageBase64 = await mediaService.readAssetBase64(state, sideId)
   if (task.input) {
     delete task.input.front_image_base64
     delete task.input.frontImageBase64
@@ -341,12 +346,15 @@ async function processGoalTask(state, task, body) {
 
   const failKeys = new Set((input.fail_nodes || body.fail_nodes || []).map(String))
 
+  let sourceImageBase64Resolved = sourceImageBase64
+  if (!sourceImageBase64Resolved && sourceMediaId) {
+    sourceImageBase64Resolved = await mediaService.readAssetBase64(state, sourceMediaId)
+  }
   let sourcePreviewUrl = null
-  if (sourceImageBase64) {
-    sourcePreviewUrl =
-      String(sourceImageBase64).indexOf('data:') === 0
-        ? String(sourceImageBase64)
-        : 'data:image/jpeg;base64,' + String(sourceImageBase64).replace(/^data:[^;]+;base64,/, '')
+  if (sourceMediaId) {
+    try {
+      sourcePreviewUrl = mediaService.getAccess(state, { userId: task.ownerId }, sourceMediaId).url
+    } catch (_) {}
   }
 
   const goals = ensureGoals(state)
@@ -398,7 +406,7 @@ async function processGoalTask(state, task, body) {
         fail: failKeys.has(node.key),
         goalText: input.goal_text || input.goalText || '',
         goalConfig,
-        sourceImageBase64,
+        sourceImageBase64: sourceImageBase64Resolved,
         sourceImageUrl: null,
         mime: input.mime || 'image/jpeg'
       })
@@ -430,16 +438,17 @@ async function processGoalTask(state, task, body) {
         watermarked: true,
         watermarkText: out.watermark_text || WATERMARK(),
         isDemo: task.isDemo,
-        dataUrl,
+        objectKey: null,
         createdAt: time.nowMs(),
         updatedAt: time.nowMs(),
         completedAt: time.nowMs()
       }
+      await mediaService.storeResultImage(state, resultAsset, dataUrl)
       media.assets.push(resultAsset)
 
       node.status = 'succeeded'
       node.resultMediaId = resultAsset.id
-      node.previewUrl = dataUrl
+      node.previewUrl = mediaService.signedUrl(resultAsset, 'self').url
       node.result = out
       chargeNodeQuota(state, task, node.key)
     } catch (e) {
@@ -524,24 +533,24 @@ function releaseTaskQuota(state, task, reason) {
   })
 }
 
-function getTask(state, actor, taskId) {
+function getTask(state, actor, taskId, req) {
   const ai = ensureAi(state)
   const task = ai.tasks.find((t) => t.id === taskId)
   if (!task) throw new AppError('NOT_FOUND', '任务不存在')
   if (task.ownerId !== actor.userId && !canCoachRead(state, actor, task.ownerId)) {
     throw new AppError('FORBIDDEN', '无权查看该任务')
   }
-  return presentTask(task, state)
+  return presentTask(task, state, req)
 }
 
-function listTasks(state, actor, filter = {}) {
+function listTasks(state, actor, filter = {}, req) {
   const ai = ensureAi(state)
   return ai.tasks
     .filter((t) => t.ownerId === actor.userId)
     .filter((t) => (filter.mode ? t.mode === filter.mode : true))
     .filter((t) => (filter.type ? t.type === filter.type : true))
     .sort((a, b) => b.createdAt - a.createdAt)
-    .map((t) => presentTask(t, state))
+    .map((t) => presentTask(t, state, req))
 }
 
 function cancelTask(state, actor, taskId, body = {}) {
@@ -666,7 +675,9 @@ async function retryGoalNode(state, task, nodeKey) {
       fail: false,
       goalText: input.goal_text || input.goalText || '',
       goalConfig: input.goal_config || input.goalConfig || group.goalConfig || null,
-      sourceImageBase64: null,
+      sourceImageBase64: group.sourceMediaId
+        ? await mediaService.readAssetBase64(state, group.sourceMediaId)
+        : null,
       sourceImageUrl: group.sourcePreviewUrl || null,
       mime: input.mime || 'image/jpeg'
     })
@@ -691,14 +702,16 @@ async function retryGoalNode(state, task, nodeKey) {
         watermarked: true,
         watermarkText: out.watermark_text || WATERMARK(),
         isDemo: task.isDemo,
+        objectKey: null,
         createdAt: time.nowMs(),
         updatedAt: time.nowMs(),
         completedAt: time.nowMs()
       }
+      await mediaService.storeResultImage(state, resultAsset, dataUrl)
       media.assets.push(resultAsset)
       node.status = 'succeeded'
       node.resultMediaId = resultAsset.id
-      node.previewUrl = dataUrl
+      node.previewUrl = mediaService.signedUrl(resultAsset, 'self').url
       node.result = out
       chargeNodeQuota(state, task, node.key)
     }
@@ -821,7 +834,7 @@ function canCoachRead(state, actor, studentId) {
   return !!b
 }
 
-function presentTask(task, state) {
+function presentTask(task, state, req) {
   const out = {
     task_id: task.id,
     type: task.type,
@@ -844,7 +857,7 @@ function presentTask(task, state) {
     if (r) out.result = presentReportBrief(r)
   } else if (task.resultRef && task.resultRef.kind === 'goal_group' && state) {
     const g = ensureGoals(state).groups.find((x) => x.id === task.resultRef.group_id)
-    if (g) out.result = presentGroup(g)
+    if (g) out.result = presentGroup(g, state, req)
   } else if (task.resultRef && task.resultRef.kind === 'quality_gate') {
     out.result = task.resultRef.data
   } else if (task.resultRef && task.resultRef.kind === 'nutrition_result') {
@@ -883,7 +896,18 @@ function presentReportBrief(r) {
   }
 }
 
-function presentGroup(g) {
+function mediaPreviewUrl(state, ownerId, mediaId, req) {
+  if (!state || !mediaId) return null
+  try {
+    return mediaService.getAccess(state, { userId: ownerId }, mediaId, { req }).url
+  } catch (_) {
+    return null
+  }
+}
+
+function presentGroup(g, state, req) {
+  const sourcePreview =
+    mediaPreviewUrl(state, g.ownerId, g.sourceMediaId, req) || g.sourcePreviewUrl || null
   return {
     group_id: g.id,
     status: g.status,
@@ -891,26 +915,26 @@ function presentGroup(g) {
     goal_text: g.goalText,
     goal_config: g.goalConfig || null,
     source_media_id: g.sourceMediaId || null,
-    source_preview_url: g.sourcePreviewUrl || null,
+    source_preview_url: sourcePreview,
     nodes: g.nodes.map((n) => ({
       key: n.key,
       months: n.months,
       status: n.status,
       result_media_id: n.resultMediaId,
-      preview_url: n.previewUrl || null,
+      preview_url: mediaPreviewUrl(state, g.ownerId, n.resultMediaId, req) || n.previewUrl || null,
       error: n.error,
       watermarked: n.status === 'succeeded'
     }))
   }
 }
 
-function getGoalGroup(state, actor, groupId) {
+function getGoalGroup(state, actor, groupId, req) {
   const g = ensureGoals(state).groups.find((x) => x.id === groupId)
   if (!g) throw new AppError('NOT_FOUND', '目标组不存在')
   if (g.ownerId !== actor.userId && !canCoachRead(state, actor, g.ownerId)) {
     throw new AppError('FORBIDDEN', '无权查看')
   }
-  return presentGroup(g)
+  return presentGroup(g, state, req)
 }
 
 module.exports = {

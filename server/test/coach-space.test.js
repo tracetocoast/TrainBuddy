@@ -5,7 +5,7 @@ const { createTestApp } = require('./helpers')
 describe('Coach space: meal feedback and synchronized training privacy', () => {
   let ctx, coach, student, foreign, date
   before(async () => {
-    ctx = createTestApp()
+    ctx = await createTestApp()
     coach = await ctx.login('coach_approved')
     student = await ctx.login('student_only')
     foreign = await ctx.login('student_claim_coach')

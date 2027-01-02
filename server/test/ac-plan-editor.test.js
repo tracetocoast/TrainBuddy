@@ -5,7 +5,7 @@ const { createTestApp } = require('./helpers')
 describe('Plan editor: real library insertion, ownership, revisions and snapshots', () => {
   let ctx, student, coach, other
   beforeEach(async () => {
-    ctx = createTestApp()
+    ctx = await createTestApp()
     student = await ctx.login('student_only')
     coach = await ctx.login('coach_approved')
     other = await ctx.login('student_claim_coach')
@@ -75,7 +75,7 @@ describe('Plan editor: real library insertion, ownership, revisions and snapshot
     assert.equal(start.status, 200)
     const catalogEx = start.body.data.exercises.find((ex) => ex.exerciseId === 'b932c0ad-233c-4db3-8668-d4d18a81b67c')
     assert.ok(catalogEx)
-    assert.ok(catalogEx.imageUrl && catalogEx.imageUrl.indexOf('https://cdn.jsdelivr.net/') === 0)
+    assert.ok(catalogEx.imageUrl && catalogEx.imageUrl.indexOf('cdn.jsdelivr.net') === -1)
     const snapshot = clone(start.body.data.exercises)
     const draft = await ctx.request('PATCH', `/api/v1/plans/${plan.plan_id}/draft`, { token: student.sessionToken, body: { version: plan.latest_draft.version } })
     assert.equal(draft.status, 200); plan = draft.body.data

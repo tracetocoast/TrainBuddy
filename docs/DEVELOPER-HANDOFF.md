@@ -1,6 +1,6 @@
 # TrainBuddy 开发接手指南
 
-更新：2027-01-02。当前工作区在 `main`，代码记录到 [V1.47](releases/V1.47.md)。未特别指定分支时，协作仍沿用已有 `main`；用户指定 `srz_release` 或 `hyy_release` 时使用已有分支，不自行新建。先读本文，再读 [V1.47 教练上课时间规则](design-archive/V1.47/README.md)、[V1.46 教练学员页概览与移除学员档案](design-archive/V1.46/README.md)、[V1.45 课后记录实时出字与停止关闭](design-archive/V1.45/README.md)、[V1.44 课后记录 Qwen 实时出字](design-archive/V1.44/README.md)、[V1.43 课后记录上下卡片](design-archive/V1.43/README.md)、[V1.42 每日记录回看窗口](design-archive/V1.42/README.md)、[V1.41 课后记录、工作台与玫瑰金](design-archive/V1.41/README.md)、[V1.40 页面配色](design-archive/V1.40/README.md)、[V1.39 本阶段汇总](design-archive/V1.39/README.md)、[V1.38 计划草稿拦截与编辑页](design-archive/V1.38/README.md)、[V1.37 计划生效时间](design-archive/V1.37/README.md)、[V1.36 教练自然周课表](design-archive/V1.36/README.md)、[V1.35 冗余清理](design-archive/V1.35/README.md)、[V1.34 教练学员转盘](design-archive/V1.34/README.md)、[V1.33 训练页与进展节奏](design-archive/V1.33/README.md)、[V1.32 学员约课](design-archive/V1.32/README.md)、[V1.31 弹窗与首页叠层](design-archive/V1.31/README.md)、[V1.30 首页搭子](design-archive/V1.30/README.md) 与 [V1.27 品牌色](design-archive/V1.27/README.md)。动作库仍为固定搜索、左侧分类、顶部器械和双列卡片，结果分页由内部 scroll-view 触底驱动，不能只依赖页面 onReachBottom。选择动作页里，「常用动作」只统计公开目录动作，忽略旧预设库短 ID（如 squat / hip_thrust），并以动作库卡片展示示范图和器械。分页查询使用末尾 bodyPart，视口分类 activeBodyPart 仅用于导航高亮；sectionHistory 保存已完成分类，不要将两者混用。关键词搜索不自动跨分类。本文件记录接手步骤，不代表生产发布验收。早期 V1.3–V1.6 的设计细节仍在对应归档里。
+更新：2027-01-02。当前工作区在 `main`，代码记录到 [V1.48](releases/V1.48.md)。未特别指定分支时，协作仍沿用已有 `main`；用户指定 `srz_release` 或 `hyy_release` 时使用已有分支，不自行新建。先读本文，再读 [V1.48 MySQL 与 CDN 后端改造](design-archive/V1.48/README.md)、[改造计划](backend-mysql-cdn-plan.md)、[V1.47 教练上课时间规则](design-archive/V1.47/README.md)、[V1.46 教练学员页概览与移除学员档案](design-archive/V1.46/README.md)、[V1.45 课后记录实时出字与停止关闭](design-archive/V1.45/README.md)、[V1.44 课后记录 Qwen 实时出字](design-archive/V1.44/README.md)、[V1.43 课后记录上下卡片](design-archive/V1.43/README.md)、[V1.42 每日记录回看窗口](design-archive/V1.42/README.md)、[V1.41 课后记录、工作台与玫瑰金](design-archive/V1.41/README.md)、[V1.40 页面配色](design-archive/V1.40/README.md)、[V1.39 本阶段汇总](design-archive/V1.39/README.md)、[V1.38 计划草稿拦截与编辑页](design-archive/V1.38/README.md)、[V1.37 计划生效时间](design-archive/V1.37/README.md)、[V1.36 教练自然周课表](design-archive/V1.36/README.md)、[V1.35 冗余清理](design-archive/V1.35/README.md)、[V1.34 教练学员转盘](design-archive/V1.34/README.md)、[V1.33 训练页与进展节奏](design-archive/V1.33/README.md)、[V1.32 学员约课](design-archive/V1.32/README.md)、[V1.31 弹窗与首页叠层](design-archive/V1.31/README.md)、[V1.30 首页搭子](design-archive/V1.30/README.md) 与 [V1.27 品牌色](design-archive/V1.27/README.md)。动作库仍为固定搜索、左侧分类、顶部器械和双列卡片，结果分页由内部 scroll-view 触底驱动，不能只依赖页面 onReachBottom。选择动作页里，「常用动作」只统计公开目录动作，忽略旧预设库短 ID（如 squat / hip_thrust），并以动作库卡片展示示范图和器械。分页查询使用末尾 bodyPart，视口分类 activeBodyPart 仅用于导航高亮；sectionHistory 保存已完成分类，不要将两者混用。关键词搜索不自动跨分类。本文件记录接手步骤，不代表生产发布验收。早期 V1.3–V1.6 的设计细节仍在对应归档里。
 
 ## 新电脑第一次启动（Windows PowerShell）
 
@@ -11,6 +11,7 @@ git clone https://github.com/tracetocoast/TrainBuddy.git
 cd TrainBuddy
 git switch srz_release
 npm ci --prefix server
+docker compose -p trainbuddy up -d mysql
 node scripts/start-local.cjs
 ```
 
@@ -22,7 +23,7 @@ macOS 使用同一条 `node scripts/start-local.cjs`。健康检查可改为 `cu
 Invoke-RestMethod http://127.0.0.1:8787/health
 ```
 
-应返回 ok=true、service=trainbuddy-api。首次使用空数据目录会自动生成演示数据；不需要先执行 seed/reset。工作机已有 server/data 时不删除、不重置。换电脑不会自动带走旧电脑的本地 JSON 数据、缓存和登录会话。
+应返回 ok=true、service=trainbuddy-api、db=mysql。首次使用空库会自动建表并生成演示数据；不需要先执行 seed/reset。工作机已有 `server/data/store.json` 时不删除、不重置；如需迁入旧 JSON，运行 `node server/src/db/import-store-json.js`。公开动作示范图可运行 `node scripts/import-exercise-images.cjs` 同步到本地对象目录或已配置的 COS。换电脑不会自动带走旧电脑的本地数据库、缓存和登录会话。
 
 首次离线依赖安装需要 npm 镜像可达；失败先检查公司代理或 registry。npm ci 在 server 中运行（或使用上面的 --prefix），根目录没有 package.json。端口占用时先确认哪个进程在用，勿随意结束其他服务。重启后仍需运行上述启动命令，目前没有安装系统开机服务。
 
@@ -41,7 +42,7 @@ Invoke-RestMethod http://127.0.0.1:8787/health
 
 - 没有 .env 也能启动本地演示 API。默认 AI_PROVIDER=unavailable，VOICE_ASR_PROVIDER=mock；界面存在不代表真实 AI/ASR 已开通。
 - 如需环境文件，复制 server/.env.example 为 server/.env，仅填写自己的授权配置。真实微信登录、图片和语音供应商密钥只放服务端；不要发到聊天、客户端或 GitHub。此次没有迁移或配置旧电脑密钥。
-- 当前默认是 Node.js/Express＋JSON 文件存储（server/data/store.json），不是已验收的 PostgreSQL 生产部署。历史部署讨论和独立分支文档不能替代当前运行证据。
+- 当前默认是 Node.js/Express＋Docker MySQL（本机端口 3307）。旧 `server/data/store.json` 只作备份，不再作为运行时存储。媒体默认 `MEDIA_STORAGE=local`；配置腾讯云 COS 密钥后才走真实对象存储和 CDN。历史部署讨论和独立分支文档不能替代当前运行证据。
 - .env、server/data、node_modules、config.generated.js、project.private.config.json 不随 Git 同步。需要真实历史数据时单独做授权备份与恢复，不用演示数据覆盖。
 - project.config.json 若被本机工具修改，提交前用 git diff 检查；不要顺手把全部本机设置上传。
 
@@ -50,11 +51,11 @@ Invoke-RestMethod http://127.0.0.1:8787/health
 ```powershell
 git status --short
 git pull --ff-only origin srz_release
-node --test server/test/*.test.js
+node --test --test-concurrency=4 server/test/*.test.js
 node scripts/check-interaction-build.cjs
 ```
 
-拉取前先检查未提交内容。ff-only 失败表示分叉，先审查差异，不强推或覆盖。测试使用隔离临时存储并启动本机端口；系统或沙箱拦截临时文件/监听时记录环境失败，不把它当业务通过。编译脚本默认读取安装在 C:/Program Files (x86)/Tencent/微信web开发者工具 的官方 Windows 编译器；安装位置不同时设置 WECHAT_COMPILER_DIR 为含 wcc.exe/wcsc.exe 的 wcc-exec 目录。Mac 原生工具需按实际环境验证，不能照搬 Windows exe 路径。
+拉取前先检查未提交内容。ff-only 失败表示分叉，先审查差异，不强推或覆盖。测试为每个用例创建独立 MySQL database 并启动本机端口；系统或沙箱拦截临时文件/监听时记录环境失败，不把它当业务通过。编译脚本默认读取官方微信编译器：Windows 为 `wcc.exe`/`wcsc.exe`，macOS 为 `wcc`/`wcsc`。安装位置不同时设置 `WECHAT_COMPILER_DIR` 为对应的 `wcc-exec` 目录。
 
 本轮干净副本：npm 10.9.2 安装锁文件依赖成功（72 包），165 项测试通过，35 WXML/41 WXSS 编译成功；不含本机密钥和已有业务数据。真实手机、弱网、录音中断和完整多尺寸验收仍未完成。
 
@@ -71,9 +72,9 @@ node scripts/check-interaction-build.cjs
 | 学员档案（已移除） | 原 pages/student-profile | 页面与学员页「档案」按钮已删除，工作台学员卡片改跳 pages/students。共享日记与饮食点评的服务端接口和数据保留，教练端暂无入口 |
 | 工作台/日程 | pages/home、booking、schedule-rules | 工作台保留今日课程、待确认、已完成，并统计今日待跟进、超一周未上课和本月新增学员。学员状态概览默认前 3 人，优先展示最近有锻炼记录的学员，查看更多进入学员页。原辅助工具改称快捷入口。学员页内容横向铺满；右侧转盘以覆盖层弹出，毛玻璃只作用在圆盘区域，不再挤窄布局。教练日视图看当天时间轴，周视图看自然周课表摘要；待确认不是预约成功。日程页「上课时间」可编辑周规则和日期例外，保存前核对待确认、已确认和上课中的课程，已有课不会被自动取消。演示排班仅 develop 且 demo=1 的显式入口 |
 | 体态 | pages/ai?tool=posture | 直达模式；照片仍归当前登录账号，不自动变成所选学员的照片或评估 |
-| 动作库 | pages/exercises、exercise-detail、server/src/data/exercise-catalog.json | 公开目录 800+；筛选分页；示范图 jsDelivr；自定义动作不进公开列表。选择动作页的常用动作忽略旧预设短 ID，并沿用动作库卡片 |
+| 动作库 | pages/exercises、exercise-detail、server/src/data/exercise-catalog.json | 公开目录 800+；筛选分页；示范图走自有媒体地址或 CDN；自定义动作不进公开列表。选择动作页的常用动作忽略旧预设短 ID，并沿用动作库卡片 |
 | 样式 | styles/tokens、styles/skin-dark、styles/skin-rose、页面 WXSS | 白金 / 黑金 / 玫瑰金语义色；不靠连续追加覆盖修样式 |
-| API 与数据 | server/src/routes、services、store；miniprogram/services | 课后记录改为读取学员当天训练；绑定教练可修正已完成组的重量和次数，并通过 `/sessions/:id/coach-review` 发布点评。旧课后训练表接口仍保留，但新页面不再创建。 |
+| API 与数据 | server/src/routes、services、store、db；miniprogram/services | 业务数据在 MySQL。课后记录改为读取学员当天训练；绑定教练可修正已完成组的重量和次数，并通过 `/sessions/:id/coach-review` 发布点评。旧课后训练表接口仍保留，但新页面不再创建。用户图先申请上传再直传对象存储。 |
 | AI/语音协作 | server 的供应商、Prompt 与 ASR 模块 | 若芷负责的接口和 Prompt 不在前端视觉调整中顺手修改；真实服务验收单独记录 |
 
 ## 下一步先解决什么

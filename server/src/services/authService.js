@@ -5,6 +5,7 @@ const { AppError } = require('../lib/errors')
 const { getPrimaryBinding } = require('../lib/permission')
 const entitlementService = require('./entitlementService')
 const wechatAuth = require('./wechatAuth')
+const { hashToken } = require('../lib/tokenHash')
 
 const ACCOUNT_MAP = {
   student_only: 'u_stu_001',
@@ -16,12 +17,19 @@ const ACCOUNT_MAP = {
 
 function createSession(state, userId) {
   const token = 'sess_' + makeId('tok')
-  state.sessions[token] = {
+  const tokenHash = hashToken(token)
+  state.sessions[tokenHash] = {
     userId,
     createdAt: time.nowMs(),
-    expiresAt: time.nowMs() + config.sessionTtlMs
+    expiresAt: time.nowMs() + config.sessionTtlMs,
+    tokenHash
   }
   return token
+}
+
+function findSession(state, token) {
+  if (!token || !state || !state.sessions) return null
+  return state.sessions[hashToken(token)] || state.sessions[token] || null
 }
 
 function rolesOf(state, userId) {
@@ -182,6 +190,7 @@ function applyCoachRole(state, actor) {
 }
 
 module.exports = {
+  findSession,
   ACCOUNT_MAP,
   wechatSession,
   getMe,

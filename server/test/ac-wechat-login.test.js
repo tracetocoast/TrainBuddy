@@ -9,7 +9,7 @@ describe('WeChat login (API01)', () => {
   const prevSecret = process.env.WECHAT_APPSECRET
 
   before(async () => {
-    ctx = createTestApp()
+    ctx = await createTestApp()
   })
 
   after(async () => {

@@ -13,7 +13,7 @@ describe('AC26–32 / AC40 media · AI · posture · goal · consult', () => {
 
   before(async () => {
     process.env.AI_PROVIDER = 'mock'
-    ctx = createTestApp()
+    ctx = await createTestApp()
     coach = await ctx.login('coach_approved')
     stu = await ctx.login('student_only')
     await ctx.bindStudent(stu.sessionToken, {
@@ -36,6 +36,15 @@ describe('AC26–32 / AC40 media · AI · posture · goal · consult', () => {
     })
     assert.equal(intent.status, 200)
     const mediaId = intent.body.data.media_id
+    const put = await fetch(intent.body.data.upload.url, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'image/jpeg' },
+      body: Buffer.from(
+        '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==',
+        'base64'
+      )
+    })
+    assert.equal(put.status, 200)
     const done = await ctx.request('POST', `/api/v1/media/${mediaId}/complete`, {
       token,
       body: { quality: quality || { person_count: 1 } }

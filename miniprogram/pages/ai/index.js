@@ -238,20 +238,23 @@ Page({
         if (!file) return
         try {
           this.setData({ busy: true })
-          const intent = await aiApi.createUploadIntent({
-            purpose: 'posture_input',
-            mime: 'image/jpeg',
-            size: file.size || 100000,
-            is_demo: false
-          })
-          const asset = await aiApi.completeUpload(intent.media_id, {
-            quality: {
-              view,
-              person_count: 1,
-              has_front: view === 'front',
-              has_side: view === 'side'
+          const asset = await aiApi.uploadAndComplete(
+            file.tempFilePath,
+            {
+              purpose: 'posture_input',
+              mime: 'image/jpeg',
+              size: file.size || 100000,
+              is_demo: false
+            },
+            {
+              quality: {
+                view,
+                person_count: 1,
+                has_front: view === 'front',
+                has_side: view === 'side'
+              }
             }
-          })
+          )
           if (view === 'front') {
             this.setData({
               frontMediaId: asset.media_id,
@@ -345,13 +348,11 @@ Page({
           person_count: 1
         }
       }
-      if (mode === 'real') {
-        if (this.data.frontPhotoPath) {
-          input.front_image_base64 = await this.readPhotoBase64(this.data.frontPhotoPath)
-        }
-        if (this.data.sidePhotoPath) {
-          input.side_image_base64 = await this.readPhotoBase64(this.data.sidePhotoPath)
-        }
+      if (mode === 'real' && !this.data.frontMediaId && this.data.frontPhotoPath) {
+        input.front_image_base64 = await this.readPhotoBase64(this.data.frontPhotoPath)
+      }
+      if (mode === 'real' && !this.data.sideMediaId && this.data.sidePhotoPath) {
+        input.side_image_base64 = await this.readPhotoBase64(this.data.sidePhotoPath)
       }
 
       const task = await aiApi.createAiTask(
@@ -484,15 +485,16 @@ Page({
         if (!file) return
         try {
           this.setData({ busy: true })
-          const intent = await aiApi.createUploadIntent({
-            purpose: 'goal_source',
-            mime: 'image/jpeg',
-            size: file.size || 100000,
-            is_demo: false
-          })
-          const asset = await aiApi.completeUpload(intent.media_id, {
-            quality: { person_count: 1, view: 'front' }
-          })
+          const asset = await aiApi.uploadAndComplete(
+            file.tempFilePath,
+            {
+              purpose: 'goal_source',
+              mime: 'image/jpeg',
+              size: file.size || 100000,
+              is_demo: false
+            },
+            { quality: { person_count: 1, view: 'front' } }
+          )
           this.setData({
             goalMediaId: asset.media_id,
             goalPhotoPath: file.tempFilePath || ''
@@ -570,7 +572,7 @@ Page({
       }
 
       let sourceBase64 = null
-      if (mode === 'real' && this.data.goalPhotoPath) {
+      if (mode === 'real' && !sourceId && this.data.goalPhotoPath) {
         sourceBase64 = await this.readPhotoBase64(this.data.goalPhotoPath)
       }
 

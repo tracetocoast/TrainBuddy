@@ -15,6 +15,42 @@ function completeUpload(mediaId, body) {
   return http.post('/media/' + mediaId + '/complete', body || {}).then((res) => res.data)
 }
 
+function putUploadFile(intent, filePath) {
+  return new Promise((resolve, reject) => {
+    if (!intent || !intent.upload || !intent.upload.url || !filePath) {
+      reject({ code: 'VALIDATION', message: '缺少上传地址或本地文件' })
+      return
+    }
+    wx.getFileSystemManager().readFile({
+      filePath,
+      success(fileRes) {
+        wx.request({
+          url: intent.upload.url,
+          method: (intent.upload.method || 'PUT').toUpperCase(),
+          header: intent.upload.headers || { 'Content-Type': 'image/jpeg' },
+          data: fileRes.data,
+          success(res) {
+            if (res.statusCode >= 200 && res.statusCode < 300) resolve(res)
+            else reject({ code: 'UPLOAD_FAILED', message: '图片上传失败', status: res.statusCode })
+          },
+          fail() {
+            reject({ code: 'NETWORK', message: '图片上传失败，请检查网络' })
+          }
+        })
+      },
+      fail() {
+        reject({ code: 'READ_FAILED', message: '读取照片失败' })
+      }
+    })
+  })
+}
+
+async function uploadAndComplete(filePath, intentBody, completeBody) {
+  const intent = await createUploadIntent(intentBody)
+  if (filePath) await putUploadFile(intent, filePath)
+  return completeUpload(intent.media_id, completeBody)
+}
+
 function mediaAccess(mediaId) {
   return http.get('/media/' + mediaId + '/access').then((res) => res.data)
 }
@@ -124,6 +160,8 @@ module.exports = {
   providers,
   createUploadIntent,
   completeUpload,
+  putUploadFile,
+  uploadAndComplete,
   mediaAccess,
   deleteMedia,
   exportWatermark,

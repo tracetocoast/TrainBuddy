@@ -9,7 +9,7 @@ function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex')
 }
 
-function seed(store) {
+async function seed(store) {
   const state = store.state
   if (state.seeded) return
 
@@ -111,7 +111,7 @@ function seed(store) {
   ensureDemoRoster(state)
 
   state.seeded = true
-  store.persist()
+  await store.persist()
 }
 
 const DEMO_STUDENTS = [

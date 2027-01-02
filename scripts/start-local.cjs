@@ -18,8 +18,14 @@ fs.writeFileSync(file, 'module.exports = ' + JSON.stringify(Object.assign({}, pr
   develop: `http://${address}:${port}/api/v1`
 }), null, 2) + '\n')
 console.log(`Local API: http://${address}:${port}/api/v1 — recompile the mini program`)
+console.log('Start MySQL first: docker compose -p trainbuddy up -d mysql')
 const server = spawn(process.execPath, [path.join(root, 'server/src/server.js')], {
-  cwd: path.join(root, 'server'), env: Object.assign({}, process.env, { PORT: String(port) }), stdio: 'inherit'
+  cwd: path.join(root, 'server'),
+  env: Object.assign({}, process.env, {
+    PORT: String(port),
+    MEDIA_PUBLIC_BASE_URL: process.env.MEDIA_PUBLIC_BASE_URL || `http://${address}:${port}`
+  }),
+  stdio: 'inherit'
 })
 server.on('error', error => { console.error(error.message); process.exitCode = 1 })
 server.on('exit', code => { process.exitCode = code == null ? 1 : code })

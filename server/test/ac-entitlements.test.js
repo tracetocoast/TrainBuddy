@@ -18,7 +18,7 @@ describe('AC31 / AC34 / AC35 entitlements · outbox · payment', () => {
     delete process.env.PAYMENT_ENABLED
     // 重新加载 config 困难；payment 读 process 时已在模块加载期求值
     // 测试默认关：直接断言 createCheckout 拒绝
-    ctx = createTestApp()
+    ctx = await createTestApp()
     coach = await ctx.login('coach_approved')
     stu = await ctx.login('student_only')
     ops = await ctx.login('ops_admin')
@@ -39,6 +39,15 @@ describe('AC31 / AC34 / AC35 entitlements · outbox · payment', () => {
       body: { purpose: 'goal_source', mime: 'image/jpeg', size: 100000 }
     })
     const mediaId = intent.body.data.media_id
+    const put = await fetch(intent.body.data.upload.url, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'image/jpeg' },
+      body: Buffer.from(
+        '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==',
+        'base64'
+      )
+    })
+    assert.equal(put.status, 200)
     await ctx.request('POST', `/api/v1/media/${mediaId}/complete`, {
       token,
       body: { quality: { person_count: 1 } }

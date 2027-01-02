@@ -9,7 +9,7 @@ describe('points, achievements, redemptions', () => {
   let ops
 
   before(async () => {
-    ctx = createTestApp()
+    ctx = await createTestApp()
     stu = await ctx.login('student_only')
     coach = await ctx.login('coach_approved')
     ops = await ctx.login('ops_admin')

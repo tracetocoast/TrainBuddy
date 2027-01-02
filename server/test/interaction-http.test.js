@@ -7,7 +7,7 @@ const { createTestApp } = require('./helpers')
 const interaction = require('../../miniprogram/utils/interaction')
 
 test('real HTTP: booking controller keeps a server-pending request pending and deduplicates rapid submission', async () => {
-  const ctx = createTestApp()
+  const ctx = await createTestApp()
   try {
     const login = await ctx.login('student_only')
     await ctx.bindStudent(login.sessionToken)
@@ -38,7 +38,7 @@ test('real HTTP: booking controller keeps a server-pending request pending and d
 })
 
 test('real HTTP: native workout controller saves decimal sets, advances and finalizes latest revision', async () => {
-  const ctx = createTestApp()
+  const ctx = await createTestApp()
   try {
     const login = await ctx.login('student_only')
     const token = login.sessionToken

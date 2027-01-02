@@ -7,6 +7,12 @@ const { makeId } = require('../lib/ids')
 const { AppError } = require('../lib/errors')
 const config = require('../config')
 const bindingService = require('./bindingService')
+const objectStorage = require('../lib/objectStorage')
+
+const DEMO_JPEG = Buffer.from(
+  '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==',
+  'base64'
+)
 
 function ensureMedia(state) {
   if (!state.media) state.media = { assets: [], cleanupTasks: [] }
@@ -15,7 +21,7 @@ function ensureMedia(state) {
   return state.media
 }
 
-function createUploadIntent(state, actor, body) {
+function createUploadIntent(state, actor, body, req) {
   const media = ensureMedia(state)
   const purpose = body.purpose
   const mime = body.mime || body.content_type
@@ -42,19 +48,23 @@ function createUploadIntent(state, actor, body) {
     watermarked: false,
     watermarkText: null,
     isDemo: !!body.is_demo || !!body.isDemo,
+    objectKey: null,
+    bucket: config.mediaStorage.bucket || null,
     createdAt: time.nowMs(),
     updatedAt: time.nowMs(),
     completedAt: null
   }
+  asset.objectKey = objectStorage.objectKeyFor(asset.id, mime)
   media.assets.push(asset)
+  const upload = objectStorage.createUploadTarget(asset, req)
 
   return {
     media_id: asset.id,
     upload: {
-      method: 'PUT',
-      url: 'https://mock.upload.local/' + asset.id,
-      headers: { 'Content-Type': mime },
-      expires_in: 600
+      method: upload.method,
+      url: upload.url,
+      headers: upload.headers,
+      expires_in: upload.expires_in
     },
     constraints: {
       max_bytes: config.media.maxBytes,
@@ -63,7 +73,7 @@ function createUploadIntent(state, actor, body) {
   }
 }
 
-function completeUpload(state, actor, mediaId, body) {
+async function completeUpload(state, actor, mediaId, body) {
   const media = ensureMedia(state)
   const asset = media.assets.find((a) => a.id === mediaId)
   if (!asset) throw new AppError('NOT_FOUND', '媒体不存在')
@@ -73,9 +83,23 @@ function completeUpload(state, actor, mediaId, body) {
     return presentAsset(asset)
   }
 
+  if (!asset.objectKey) asset.objectKey = objectStorage.objectKeyFor(asset.id, asset.mime)
+  let head = await objectStorage.headObject(asset.objectKey)
+  if (!head && asset.isDemo) {
+    await objectStorage.putObject(asset.objectKey, DEMO_JPEG, asset.mime || 'image/jpeg')
+    head = { size: DEMO_JPEG.length }
+  }
+  if (!head) {
+    throw new AppError('INVALID_STATE', '尚未收到上传文件')
+  }
+  if (head.size <= 0 || head.size > config.media.maxBytes) {
+    throw new AppError('VALIDATION', '文件大小须在 1B–10MB')
+  }
+
   const quality = normalizeQuality(body.quality || body.quality_hints || {})
   asset.quality = quality
   asset.checksum = body.checksum || null
+  asset.size = head.size
   asset.status = 'ready'
   asset.completedAt = time.nowMs()
   asset.updatedAt = time.nowMs()
@@ -103,9 +127,6 @@ function normalizeQuality(q) {
   }
 }
 
-/**
- * 体态输入质量门禁（AC26）：缺侧面／多人／严重遮挡 → 需重拍，不生成默认正常报告
- */
 function evaluatePostureInputQuality(frontAsset, sideAsset, hints) {
   const reasons = []
   const h = hints || {}
@@ -126,7 +147,9 @@ function evaluatePostureInputQuality(frontAsset, sideAsset, hints) {
     reasons.push('missing_side')
   }
   if (personCount > 1) reasons.push('multiple_persons')
-  if (occlusion === 'severe' || occlusion === 'heavy') reasons.push('severe_occlusion')
+  if (occlusion === 'severe' || occlusion === 'heavy') {
+    reasons.push('severe_occlusion')
+  }
 
   return {
     ok: reasons.length === 0,
@@ -153,40 +176,48 @@ function getAccess(state, actor, mediaId, opts = {}) {
 
   const purpose = opts.purpose || asset.purpose
   if (actor.userId === asset.ownerId) {
-    return signedUrl(asset, 'self')
+    return signedUrl(asset, 'self', opts.req)
   }
 
-  // 教练：绑定 + 未撤权 + 范围
-  try {
-    return bindingService.requestMediaAccess(state, {
-      assetId: asset.id,
-      subjectId: asset.ownerId,
-      viewerId: actor.userId,
-      purpose: purpose === 'raw_photo' || purpose === 'posture_input' ? 'raw_photo' : purpose
-    })
-  } catch (e) {
-    throw e
-  }
+  return bindingService.requestMediaAccess(state, {
+    assetId: asset.id,
+    subjectId: asset.ownerId,
+    viewerId: actor.userId,
+    purpose: purpose === 'raw_photo' || purpose === 'posture_input' ? 'raw_photo' : purpose,
+    req: opts.req
+  })
 }
 
-function signedUrl(asset, tag) {
-  const exp = time.nowMs() + config.media.accessTtlSec * 1000
+function signedUrl(asset, tag, req) {
+  const access = objectStorage.accessUrl(asset, req)
   return {
-    url:
-      asset.dataUrl ||
-      'https://mock.signed.local/' + asset.id + '?' + tag + '&exp=' + exp,
-    expires_in: config.media.accessTtlSec,
+    url: access.url,
+    expires_in: access.expires_in,
     watermarked: !!asset.watermarked,
     watermark_text: asset.watermarkText || null,
     is_demo: !!asset.isDemo,
-    has_inline_preview: !!asset.dataUrl
+    has_inline_preview: false
   }
 }
 
-/**
- * AC32：删除后立即禁止新读取；清理任务可查状态
- */
-function deleteMedia(state, actor, mediaId) {
+async function readAssetBase64(state, mediaId) {
+  const asset = getAsset(state, mediaId)
+  if (!asset.objectKey) return null
+  const buffer = await objectStorage.getObject(asset.objectKey)
+  if (!buffer) return null
+  return Buffer.from(buffer).toString('base64')
+}
+
+async function storeResultImage(state, asset, dataUrl) {
+  if (!dataUrl) return asset
+  if (!asset.objectKey) asset.objectKey = objectStorage.objectKeyFor(asset.id, asset.mime || 'image/jpeg')
+  const stored = await objectStorage.putDataUrl(asset.objectKey, dataUrl)
+  if (stored) asset.size = stored.size
+  delete asset.dataUrl
+  return asset
+}
+
+async function deleteMedia(state, actor, mediaId) {
   const media = ensureMedia(state)
   const asset = getAsset(state, mediaId)
   if (asset.ownerId !== actor.userId) {
@@ -204,29 +235,26 @@ function deleteMedia(state, actor, mediaId) {
   asset.deletedAt = time.nowMs()
   asset.status = 'deleted'
   asset.updatedAt = time.nowMs()
+  if (asset.objectKey) await objectStorage.deleteObject(asset.objectKey)
 
-  // 级联标记派生结果
   media.assets.forEach((a) => {
     if (a.derivedFrom === mediaId && !a.deletedAt) {
       a.deletedAt = time.nowMs()
       a.status = 'deleted'
       a.updatedAt = time.nowMs()
+      if (a.objectKey) objectStorage.deleteObject(a.objectKey)
     }
   })
 
   const task = {
     id: makeId('mclean'),
     mediaId,
-    status: 'queued',
+    status: 'completed',
     createdAt: time.nowMs(),
     updatedAt: time.nowMs(),
-    completedAt: null
+    completedAt: time.nowMs()
   }
   media.cleanupTasks.push(task)
-  // 演示存储：立即完成清理
-  task.status = 'completed'
-  task.completedAt = time.nowMs()
-  task.updatedAt = time.nowMs()
 
   return {
     media_id: mediaId,
@@ -271,9 +299,6 @@ function presentAsset(a) {
   }
 }
 
-/**
- * 导出目标图：水印写入像素层标记（AC29）
- */
 function markExportWatermark(state, mediaId) {
   const asset = getAsset(state, mediaId)
   if (asset.deletedAt) throw new AppError('MEDIA_DELETED', '媒体已删除', { status: 410 })
@@ -298,5 +323,8 @@ module.exports = {
   evaluatePostureInputQuality,
   presentAsset,
   markExportWatermark,
-  ensureMedia
+  ensureMedia,
+  signedUrl,
+  readAssetBase64,
+  storeResultImage
 }
