@@ -456,6 +456,27 @@ function buildRouter() {
     }
   })
 
+  r.post('/coaches/:id/availability/preview', authRequired, async (req, res, next) => {
+    try {
+      const coachId = req.params.id
+      const mine =
+        req.actor.coachProfile && req.actor.coachProfile.coachId === coachId
+      if (!mine || !hasRole(req.actor, 'coach')) {
+        throw new AppError('FORBIDDEN', '仅本人教练可核对排班')
+      }
+      const app = asApp(req.app.locals.store)
+      const out = await unwrap(
+        bookingService.previewAvailability(app, coachId, {
+          rules: req.body.rules,
+          exceptions: req.body.exceptions
+        })
+      )
+      ok(res, out.data)
+    } catch (e) {
+      next(e)
+    }
+  })
+
   r.patch('/coaches/:id/availability', authRequired, idempotency(), async (req, res, next) => {
     try {
       const coachId = req.params.id
@@ -501,6 +522,23 @@ function buildRouter() {
             type: req.body.type,
             reason: req.body.reason
           })
+        )
+        return out.data
+      })
+      ok(res, data)
+    } catch (e) {
+      next(e)
+    }
+  })
+
+  r.delete('/coaches/:id/exceptions/:exceptionId', authRequired, async (req, res, next) => {
+    try {
+      const mine = req.actor.coachProfile && req.actor.coachProfile.coachId === req.params.id
+      if (!mine || !hasRole(req.actor, 'coach')) throw new AppError('FORBIDDEN', '仅本人教练可写排班')
+      const data = await req.app.locals.store.tx(async () => {
+        const app = asApp(req.app.locals.store)
+        const out = await unwrap(
+          bookingService.removeException(app, req.params.id, req.params.exceptionId)
         )
         return out.data
       })

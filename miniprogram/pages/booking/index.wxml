@@ -142,8 +142,7 @@
   <!-- ========== 教练排课 ========== -->
   <block wx:elif="{{role === 'coach'}}">
     <view class="ix-error" wx:if="{{slotsError}}">{{slotsError}}<button class="secondary" bindtap="refresh">重试加载</button></view>
-    <view class="schedule-header"><view><view class="title">日程</view><view class="sub">本周安排与当日课程</view></view><button class="link" bindtap="onScheduleTools">设置</button></view>
-    <view class="schedule-tools" wx:if="{{showScheduleTools}}"><button class="secondary" bindtap="goRules">周规则与日期例外</button></view>
+    <view class="schedule-header"><view><view class="title">日程</view><view class="sub">本周安排与当日课程</view></view><button class="link" hover-class="none" bindtap="goRules">上课时间</button></view>
     <view class="bk-load" wx:if="{{coachLoading}}">
       <view class="bk-load-bar" wx:if="{{!reduced}}"></view>
       <text>正在同步日程…</text>

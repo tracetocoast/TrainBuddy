@@ -62,7 +62,7 @@ test('coach schedule defaults to day without removing pending or weekly views',(
  const p=loadPage('booking');assert.equal(p.data.coachTab,'day')
  const xml=fs.readFileSync(path.join(root,'pages/booking/index.wxml'),'utf8')
  for(const value of ['day','week','pending'])assert.ok(xml.includes('data-tab="'+value+'"'))
- assert.ok(xml.includes('wx:if="{{showScheduleTools}}"'));assert.equal(p.data.showScheduleTools,false)
+ assert.ok(xml.includes('bindtap="goRules"'));assert.ok(xml.includes('上课时间'))
 })
 test('refined navigation retains learner icon assets when changing roles on the same component',()=>{
  let c;const file=path.join(root,'components/bottom-nav/index.js'),app={globalData:{role:'coach'}}

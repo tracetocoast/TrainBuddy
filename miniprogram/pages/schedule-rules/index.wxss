@@ -1,3 +1,239 @@
-.page-solo {
-  padding-bottom: 60rpx;
+@import "../../styles/coach.wxss";
+
+.rules-page {
+  padding-bottom: calc(180rpx + env(safe-area-inset-bottom));
+}
+
+.rules-hero {
+  padding: 8rpx 0 12rpx;
+}
+
+.rules-hero .title {
+  font-size: 48rpx;
+  line-height: 1.2;
+}
+
+.rules-hero .sub {
+  margin-top: 12rpx;
+  line-height: 1.6;
+}
+
+.week-strip {
+  display: flex;
+  gap: 10rpx;
+  margin: 28rpx 0 8rpx;
+}
+
+.week-chip {
+  flex: 1;
+  min-width: 0;
+  min-height: 112rpx !important;
+  padding: 14rpx 0 12rpx !important;
+  border-radius: 18rpx !important;
+  background: var(--surface) !important;
+  border: 1rpx solid var(--line) !important;
+  color: var(--ink) !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.week-chip.on {
+  background: var(--soft) !important;
+  border-color: var(--accent) !important;
+}
+
+.week-chip-label {
+  font-size: 28rpx;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.week-chip-count {
+  margin-top: 8rpx;
+  font-size: 18rpx;
+  color: var(--muted);
+}
+
+.week-chip.on .week-chip-count {
+  color: var(--bronze);
+}
+
+.rule-card {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 24rpx;
+  margin-bottom: 16rpx;
+  border: 1rpx solid var(--line);
+  border-radius: var(--coach-radius);
+  background: var(--surface);
+}
+
+.rule-time {
+  min-width: 168rpx;
+  font-size: 28rpx;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.rule-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.rule-edit {
+  color: var(--bronze);
+  font-size: 24rpx;
+}
+
+.ex-mark {
+  min-width: 112rpx;
+  padding: 8rpx 0;
+  border-radius: 999rpx;
+  text-align: center;
+  font-size: 22rpx;
+}
+
+.ex-mark.is-closed {
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
+
+.ex-mark.is-open {
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+
+.policy-card {
+  margin-top: 28rpx;
+  padding: 22rpx 24rpx;
+  border-radius: var(--coach-radius);
+  background: var(--tint-1);
+  color: var(--muted);
+  font-size: 22rpx;
+  line-height: 1.6;
+}
+
+.demo-btn {
+  width: 100% !important;
+  margin-top: 16rpx;
+}
+
+.save-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 18rpx 28rpx calc(18rpx + env(safe-area-inset-bottom));
+  background: var(--paper);
+  border-top: 1rpx solid var(--line);
+}
+
+.save-copy {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 24rpx;
+}
+
+.save-bar .primary {
+  width: auto !important;
+  min-width: 220rpx;
+  margin: 0 !important;
+}
+
+.sheet-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: flex-end;
+}
+
+.sheet {
+  width: 100%;
+  max-height: 86vh;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 28rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));
+  border-radius: 28rpx 28rpx 0 0;
+  background: var(--surface);
+}
+
+.sheet-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.sheet-label {
+  margin: 24rpx 0 12rpx;
+  font-size: 24rpx;
+  color: var(--muted);
+}
+
+.sheet-field {
+  min-height: 80rpx;
+  padding: 0 22rpx;
+  border: 1rpx solid var(--line);
+  border-radius: var(--coach-control-radius);
+  background: var(--tint-1);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.chip {
+  width: auto !important;
+  min-height: 64rpx !important;
+  margin: 0 !important;
+  padding: 0 22rpx !important;
+  border-radius: 999rpx !important;
+  background: var(--tint-1) !important;
+  border: 1rpx solid var(--line) !important;
+  color: var(--ink) !important;
+  font-size: 24rpx !important;
+}
+
+.chip.on {
+  background: var(--soft) !important;
+  border-color: var(--accent) !important;
+  color: var(--bronze) !important;
+}
+
+.sheet-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 32rpx;
+}
+
+.sheet-actions .primary,
+.sheet-actions .secondary {
+  flex: 1;
+  margin: 0 !important;
+}
+
+.conflict-card {
+  margin-top: 16rpx;
+  padding: 20rpx;
+  border: 1rpx solid var(--line);
+  border-radius: var(--coach-radius);
+  background: var(--tint-1);
+}
+
+.rules-page button::after {
+  border: none;
 }

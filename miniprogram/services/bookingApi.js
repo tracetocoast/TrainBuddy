@@ -33,9 +33,24 @@ function patchAvailability(app, coachId, payload) {
     .then((res) => ({ data: res.data, request_id: res.request_id }))
 }
 
+function previewAvailability(app, coachId, payload) {
+  return http
+    .post('/coaches/' + coachId + '/availability/preview', {
+      rules: payload && payload.rules,
+      exceptions: payload && payload.exceptions
+    })
+    .then((res) => ({ data: res.data, request_id: res.request_id }))
+}
+
 function addException(app, payload) {
   return http
     .post('/coaches/' + payload.coachId + '/exceptions', payload)
+    .then((res) => ({ data: res.data, request_id: res.request_id }))
+}
+
+function removeException(app, coachId, exceptionId) {
+  return http
+    .del('/coaches/' + coachId + '/exceptions/' + exceptionId)
     .then((res) => ({ data: res.data, request_id: res.request_id }))
 }
 
@@ -162,7 +177,9 @@ module.exports = {
   getSlots,
   getAvailability,
   patchAvailability,
+  previewAvailability,
   addException,
+  removeException,
   createBooking,
   decideBooking,
   cancelBooking,

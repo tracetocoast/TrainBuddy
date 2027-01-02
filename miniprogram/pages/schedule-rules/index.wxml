@@ -1,41 +1,159 @@
 <page-meta background-color="{{pageBg}}" />
-<view class="page page-solo field-notes {{skinClass}}">
-  <view class="eyebrow">AVAILABILITY · RULES</view>
-  <view class="title">把可上课的时间定下来。</view>
-  <view class="sub">修改周规则只影响未预约空档；已确认课程保持不动。</view>
-
-  <view class="head">
-    <view class="head-title">周规则</view>
-    <text class="tag">{{rules.length}} 条</text>
+<view class="page page-solo coach-scope rules-page {{reduced ? 'ui-reduced' : ''}} {{skinClass}}">
+  <view class="rules-hero">
+    <view class="eyebrow">上课时间</view>
+    <view class="title">把可上课的日子定下来</view>
+    <view class="sub">周规则决定每周固定开放的时段。日期例外用来临时关闭或加开。保存前会核对这些改动是否碰到已有课程。</view>
   </view>
 
-  <view class="card" wx:for="{{rules}}" wx:key="id">
-    <view class="card-title">周{{item.weekdayLabel}} · {{item.startLocal}}–{{item.endLocal}}</view>
-    <view class="sub">课时 {{item.durationMin}} 分 · 缓冲 {{item.bufferMin}} 分 · {{item.location}}</view>
-  </view>
-  <view class="card sub" wx:if="{{!rules.length}}">暂无规则</view>
+  <view class="ui-state ui-state-error" wx:if="{{loadError}}">{{loadError}}<button class="link" hover-class="none" bindtap="reload">重新加载</button></view>
+  <view class="ui-state" wx:if="{{loading}}">正在读取上课时间…</view>
 
-  <block wx:if="{{demoTools}}"><view class="head">
-    <view class="head-title">开发演示快捷操作</view>
-  </view>
-  <view class="sub">演示：追加「周日 10:00–14:00」开放</view>
-  <button class="primary" style="width:100%;margin-top:16rpx" bindtap="onAddSunday">添加周日时段</button></block>
+  <block wx:if="{{!loading && !loadError}}">
+    <view class="week-strip">
+      <button
+        wx:for="{{weekDays}}"
+        wx:key="weekday"
+        class="week-chip {{item.weekday === selectedWeekday ? 'on' : ''}}"
+        data-weekday="{{item.weekday}}"
+        hover-class="none"
+        bindtap="onPickWeekday"
+      >
+        <text class="week-chip-label">{{item.label}}</text>
+        <text class="week-chip-count">{{item.count ? item.count + ' 段' : '休息'}}</text>
+      </button>
+    </view>
 
-  <view class="head">
-    <view class="head-title">例外</view>
-  </view>
-  <view class="card" wx:for="{{exceptions}}" wx:key="id">
-    <view class="card-title">{{item.type === 'closed' ? '关闭' : '临时开放'}}</view>
-    <view class="sub">{{item.rangeText}}</view>
-    <view class="sub" wx:if="{{item.reason}}">{{item.reason}}</view>
-  </view>
-  <view class="card sub" wx:if="{{!exceptions.length}}">暂无例外</view>
+    <view class="section-heading">
+      <text>周{{selectedWeekdayLabel}}的时段</text>
+      <button class="link" hover-class="none" bindtap="onAddRule">添加时段</button>
+    </view>
 
-  <button wx:if="{{demoTools}}" class="secondary" style="width:100%;margin-top:16rpx" bindtap="onCloseTomorrowMorning">
-    关闭明天上午（例外）
-  </button>
+    <view class="rule-card" wx:for="{{dayRules}}" wx:key="id" data-id="{{item.id}}" bindtap="onEditRule">
+      <view class="rule-time">{{item.startLocal}}–{{item.endLocal}}</view>
+      <view class="rule-copy">
+        <view class="card-title">{{item.courseName}}</view>
+        <view class="sub">课时 {{item.durationMin}} 分 · 缓冲 {{item.bufferMin}} 分 · {{item.location}}</view>
+      </view>
+      <text class="rule-edit">调整</text>
+    </view>
+    <view class="quiet-empty" wx:if="{{!dayRules.length}}">这一天休息，学员约不到课。需要开放时点右上角添加时段。</view>
 
-  <view class="card sub" style="margin-top:24rpx">
-    配置：提前 {{minBook}} 分钟可约 · 自行取消/改期提前 {{cancelH}} 小时 · 待确认预约 {{pendingH}} 小时后超时
+    <view class="section-heading">
+      <text>日期例外</text>
+      <button class="link" hover-class="none" bindtap="onAddException">添加例外</button>
+    </view>
+    <view class="rule-card" wx:for="{{exceptions}}" wx:key="id">
+      <view class="ex-mark {{item.type === 'open' ? 'is-open' : 'is-closed'}}">{{item.typeLabel}}</view>
+      <view class="rule-copy">
+        <view class="card-title">{{item.rangeText}}</view>
+        <view class="sub" wx:if="{{item.reason}}">{{item.reason}}</view>
+      </view>
+      <button class="link" hover-class="none" data-id="{{item.id}}" catchtap="onDeleteException">删除</button>
+    </view>
+    <view class="quiet-empty" wx:if="{{!exceptions.length}}">还没有临时关闭或加开的日期。</view>
+
+    <view class="policy-card">
+      学员需提前 {{minBook}} 分钟预约 · 自行取消或改期需提前 {{cancelH}} 小时 · 待确认预约 {{pendingH}} 小时后失效
+    </view>
+
+    <block wx:if="{{demoTools}}">
+      <view class="section-heading"><text>开发演示快捷操作</text></view>
+      <button class="secondary demo-btn" hover-class="none" bindtap="onAddSunday">添加周日时段</button>
+      <button class="secondary demo-btn" hover-class="none" bindtap="onCloseTomorrowMorning">关闭明天上午</button>
+    </block>
+  </block>
+
+  <view class="save-bar" wx:if="{{dirty}}">
+    <view class="save-copy">周规则有未保存的修改</view>
+    <button class="primary" hover-class="none" disabled="{{saving}}" bindtap="onSaveRules">核对并保存</button>
   </view>
+
+  <view class="sheet-mask" wx:if="{{editorOpen}}" bindtap="onCloseEditor">
+    <view class="sheet" catchtap="swallow">
+      <view class="sheet-title">{{editorMode === 'edit' ? '调整时段' : '添加时段'}}</view>
+      <view class="sheet-label">开始</view>
+      <picker mode="time" value="{{draft.startLocal}}" data-field="startLocal" bindchange="onDraftField">
+        <view class="sheet-field">{{draft.startLocal}}</view>
+      </picker>
+      <view class="sheet-label">结束</view>
+      <picker mode="time" value="{{draft.endLocal}}" data-field="endLocal" bindchange="onDraftField">
+        <view class="sheet-field">{{draft.endLocal}}</view>
+      </picker>
+      <view class="sheet-label">课程</view>
+      <view class="chip-row">
+        <button
+          wx:for="{{courseTypes}}"
+          wx:key="id"
+          class="chip {{item.id === draft.courseTypeId ? 'on' : ''}}"
+          data-id="{{item.id}}"
+          hover-class="none"
+          bindtap="onDraftCourse"
+        >{{item.name}}</button>
+      </view>
+      <view class="sheet-label">课时</view>
+      <view class="chip-row">
+        <button class="chip {{draft.durationMin === 50 ? 'on' : ''}}" data-field="durationMin" data-value="50" hover-class="none" bindtap="onDraftNumber">50 分</button>
+        <button class="chip {{draft.durationMin === 60 ? 'on' : ''}}" data-field="durationMin" data-value="60" hover-class="none" bindtap="onDraftNumber">60 分</button>
+      </view>
+      <view class="sheet-label">缓冲</view>
+      <view class="chip-row">
+        <button class="chip {{draft.bufferMin === 0 ? 'on' : ''}}" data-field="bufferMin" data-value="0" hover-class="none" bindtap="onDraftNumber">无</button>
+        <button class="chip {{draft.bufferMin === 10 ? 'on' : ''}}" data-field="bufferMin" data-value="10" hover-class="none" bindtap="onDraftNumber">10 分</button>
+        <button class="chip {{draft.bufferMin === 15 ? 'on' : ''}}" data-field="bufferMin" data-value="15" hover-class="none" bindtap="onDraftNumber">15 分</button>
+      </view>
+      <view class="sheet-label">地点</view>
+      <input class="sheet-field" value="{{draft.location}}" data-field="location" bindinput="onDraftField" maxlength="40" />
+      <view class="sheet-actions">
+        <button wx:if="{{editorMode === 'edit'}}" class="secondary" hover-class="none" bindtap="onDeleteRule">删除</button>
+        <button class="primary" hover-class="none" bindtap="onSaveDraft">放入周规则</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="sheet-mask" wx:if="{{exceptionOpen}}" bindtap="onCloseException">
+    <view class="sheet" catchtap="swallow">
+      <view class="sheet-title">添加日期例外</view>
+      <view class="chip-row">
+        <button class="chip {{exceptionDraft.type === 'closed' ? 'on' : ''}}" data-type="closed" hover-class="none" bindtap="onExceptionType">关闭</button>
+        <button class="chip {{exceptionDraft.type === 'open' ? 'on' : ''}}" data-type="open" hover-class="none" bindtap="onExceptionType">临时开放</button>
+      </view>
+      <view class="sheet-label">日期</view>
+      <picker mode="date" value="{{exceptionDraft.dateKey}}" data-field="dateKey" bindchange="onExceptionField">
+        <view class="sheet-field">{{exceptionDraft.dateKey}}</view>
+      </picker>
+      <view class="sheet-label">开始</view>
+      <picker mode="time" value="{{exceptionDraft.startLocal}}" data-field="startLocal" bindchange="onExceptionField">
+        <view class="sheet-field">{{exceptionDraft.startLocal}}</view>
+      </picker>
+      <view class="sheet-label">结束</view>
+      <picker mode="time" value="{{exceptionDraft.endLocal}}" data-field="endLocal" bindchange="onExceptionField">
+        <view class="sheet-field">{{exceptionDraft.endLocal}}</view>
+      </picker>
+      <view class="sheet-label">原因</view>
+      <input class="sheet-field" value="{{exceptionDraft.reason}}" data-field="reason" bindinput="onExceptionField" maxlength="40" placeholder="可选，例如临时休息" />
+      <view class="sheet-actions">
+        <button class="secondary" hover-class="none" bindtap="onCloseException">取消</button>
+        <button class="primary" hover-class="none" disabled="{{saving}}" bindtap="onSaveException">核对并保存</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="sheet-mask" wx:if="{{conflictOpen}}" bindtap="onCloseConflict">
+    <view class="sheet" catchtap="swallow">
+      <view class="sheet-title">这些课程会留在原时间</view>
+      <view class="sub">新规则不会自动取消或改期。你可以先去处理这些课，或确认保留后继续保存。</view>
+      <view class="conflict-card" wx:for="{{conflicts}}" wx:key="booking_id" data-id="{{item.booking_id}}" bindtap="onOpenConflictBooking">
+        <view class="card-title">{{item.student_name || '学员'}} · {{item.statusLabel}}</view>
+        <view class="sub">{{item.dateKey}} {{item.startLabel}}–{{item.endLabel}}</view>
+        <view class="sub">{{item.conflict_label}}</view>
+      </view>
+      <view class="sheet-actions">
+        <button class="secondary" hover-class="none" bindtap="onCloseConflict">返回修改</button>
+        <button class="primary" hover-class="none" disabled="{{saving}}" bindtap="onKeepAndSave">保留课程并保存</button>
+      </view>
+    </view>
+  </view>
+
+  <ui-dialog id="ui-dialog" />
 </view>

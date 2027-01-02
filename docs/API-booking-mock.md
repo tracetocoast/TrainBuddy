@@ -27,6 +27,8 @@ confirmed
 | ID | 方法 | 函数 | 说明 |
 | --- | --- | --- | --- |
 | API04 | GET/PATCH availability | `getAvailability` / `patchAvailability` | `base_revision` 乐观锁 |
+| API04 | POST availability/preview | `previewAvailability` | 保存前核对待确认、已确认、上课中课程 |
+| API04 | DELETE exceptions | `removeException` | 仅本人教练可删 |
 | API05 | GET slots | `getSlots` | 返回 `startAt/endAt/status`；占用显示「不可约」不泄露学员 |
 | API06 | POST bookings | `createBooking` | 需 `acceptedRulesVersion`；支持 Idempotency-Key |
 | API07 | accept/reject | `decideBooking` | pending 专属；过期返回 `BOOKING_EXPIRED` |

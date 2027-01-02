@@ -313,6 +313,121 @@ function getAvailability(app, coachId) {
   })
 }
 
+function hmToMin(hm) {
+  const parts = String(hm || '').split(':')
+  return Number(parts[0]) * 60 + Number(parts[1] || 0)
+}
+
+function validHm(hm) {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(hm || ''))
+}
+
+function normalizeRules(coachId, rules) {
+  if (!Array.isArray(rules)) {
+    const err = { code: 'VALIDATION', message: '请提交有效的周规则' }
+    throw err
+  }
+  const next = rules.map((raw) => {
+    const weekday = Number(raw && raw.weekday)
+    const startLocal = String((raw && raw.startLocal) || '')
+    const endLocal = String((raw && raw.endLocal) || '')
+    const durationMin = Number(raw && raw.durationMin != null ? raw.durationMin : SCHEDULE_CONFIG.defaultDurationMin)
+    const bufferMin = Number(raw && raw.bufferMin != null ? raw.bufferMin : SCHEDULE_CONFIG.defaultBufferMin)
+    if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) {
+      throw { code: 'VALIDATION', message: '请选择有效的星期' }
+    }
+    if (!validHm(startLocal) || !validHm(endLocal) || hmToMin(startLocal) >= hmToMin(endLocal)) {
+      throw { code: 'VALIDATION', message: '请填写有效的开始和结束时间' }
+    }
+    if (!Number.isInteger(durationMin) || durationMin < 30 || durationMin > 180) {
+      throw { code: 'VALIDATION', message: '课时须为 30 到 180 分钟' }
+    }
+    if (!Number.isInteger(bufferMin) || bufferMin < 0 || bufferMin > 60) {
+      throw { code: 'VALIDATION', message: '缓冲须为 0 到 60 分钟' }
+    }
+    if (hmToMin(endLocal) - hmToMin(startLocal) < durationMin) {
+      throw { code: 'VALIDATION', message: '时段长度不能短于一节课时' }
+    }
+    const course = getCourseType(raw && raw.courseTypeId)
+    return {
+      id: (raw && raw.id) || makeId('rule'),
+      coachId,
+      weekday,
+      startLocal,
+      endLocal,
+      durationMin,
+      bufferMin,
+      location: String((raw && raw.location) || course.location || '私教工作室').slice(0, 40),
+      courseTypeId: course.id,
+      effectiveFrom: (raw && raw.effectiveFrom) || null,
+      effectiveTo: (raw && raw.effectiveTo) || null
+    }
+  })
+  next.forEach((rule, index) => {
+    next.slice(index + 1).forEach((other) => {
+      if (rule.weekday !== other.weekday) return
+      if (hmToMin(rule.startLocal) < hmToMin(other.endLocal) && hmToMin(rule.endLocal) > hmToMin(other.startLocal)) {
+        throw { code: 'VALIDATION', message: '同一天的上课时段不能重叠' }
+      }
+    })
+  })
+  return next
+}
+
+function bookingAvailabilityState(booking, rules, exceptions) {
+  const closed = (exceptions || []).some((ex) => ex.type === 'closed' && time.overlaps(booking.startAt, booking.endAt, ex.startAt, ex.endAt))
+  if (closed) return { ok: false, reason: 'EXCEPTION_CLOSED' }
+  const opened = (exceptions || []).some((ex) => ex.type === 'open' && booking.startAt >= ex.startAt && booking.endAt <= ex.endAt)
+  if (opened) return { ok: true }
+  const weekday = time.toShanghaiParts(booking.startAt).weekday
+  const startMin = hmToMin(time.formatHm(booking.startAt))
+  const endMin = hmToMin(time.formatHm(booking.endAt))
+  if (time.shanghaiDateKey(booking.endAt) !== time.shanghaiDateKey(booking.startAt)) {
+    return { ok: false, reason: 'OUTSIDE_RULES' }
+  }
+  const fit = (rules || []).some((rule) => rule.weekday === weekday && hmToMin(rule.startLocal) <= startMin && hmToMin(rule.endLocal) >= endMin)
+  return fit ? { ok: true } : { ok: false, reason: 'OUTSIDE_RULES' }
+}
+
+function collectAvailabilityConflicts(store, coachId, rules, exceptions) {
+  expirePendings(store)
+  const now = time.nowMs()
+  const until = time.shanghaiLocalToMs(time.addDays(time.todayKey(), SCHEDULE_CONFIG.openDaysAhead), '23:59')
+  return store.bookings
+    .filter((booking) => booking.coachId === coachId && ACTIVE_OCCUPY[booking.status] && booking.endAt > now && booking.startAt <= until)
+    .map((booking) => {
+      const state = bookingAvailabilityState(booking, rules, exceptions)
+      if (state.ok) return null
+      return Object.assign(presentBooking(booking), {
+        conflict_reason: state.reason,
+        conflict_label: state.reason === 'EXCEPTION_CLOSED' ? '落在关闭时段内' : '不在新的可上课时间内'
+      })
+    })
+    .filter(Boolean)
+}
+
+/** API04 preview availability conflicts */
+function previewAvailability(app, coachId, { rules, exceptions }) {
+  const store = ensureStore(app)
+  const pack = store.rulesByCoach[coachId] || { baseRevision: 0, rules: [] }
+  let nextRules
+  try {
+    nextRules = rules ? normalizeRules(coachId, rules) : pack.rules
+  } catch (err) {
+    return Promise.reject(err)
+  }
+  const nextExceptions = Array.isArray(exceptions)
+    ? exceptions
+    : store.exceptions.filter((item) => item.coachId === coachId)
+  return Promise.resolve({
+    data: {
+      coachId,
+      conflicts: collectAvailabilityConflicts(store, coachId, nextRules, nextExceptions)
+    },
+    request_id: makeId('req')
+  })
+}
+
 /** API04 PATCH availability */
 function patchAvailability(app, coachId, { rules, baseRevision, actorUserId }) {
   const store = ensureStore(app)
@@ -324,15 +439,14 @@ function patchAvailability(app, coachId, { rules, baseRevision, actorUserId }) {
       retryable: false
     })
   }
+  let nextRules
+  try {
+    nextRules = normalizeRules(coachId, rules || [])
+  } catch (err) {
+    return Promise.reject(err)
+  }
   // 仅影响未预约空档：已确认课程不动
-  pack.rules = (rules || []).map((r) =>
-    Object.assign({}, r, {
-      id: r.id || makeId('rule'),
-      coachId,
-      durationMin: r.durationMin || SCHEDULE_CONFIG.defaultDurationMin,
-      bufferMin: r.bufferMin != null ? r.bufferMin : SCHEDULE_CONFIG.defaultBufferMin
-    })
-  )
+  pack.rules = nextRules
   pack.baseRevision += 1
   store.rulesByCoach[coachId] = pack
   persist(app)
@@ -355,6 +469,17 @@ function addException(app, { coachId, startAt, endAt, type, reason }) {
   store.exceptions.push(ex)
   persist(app)
   return Promise.resolve({ data: ex, request_id: makeId('req') })
+}
+
+function removeException(app, coachId, exceptionId) {
+  const store = ensureStore(app)
+  const index = store.exceptions.findIndex((item) => item.id === exceptionId && item.coachId === coachId)
+  if (index < 0) {
+    return Promise.reject({ code: 'NOT_FOUND', message: '例外不存在' })
+  }
+  const [removed] = store.exceptions.splice(index, 1)
+  persist(app)
+  return Promise.resolve({ data: removed, request_id: makeId('req') })
 }
 
 function calcPendingExpire(startAt) {
@@ -769,8 +894,10 @@ module.exports = {
   ensureStore,
   getSlots,
   getAvailability,
+  previewAvailability,
   patchAvailability,
   addException,
+  removeException,
   createBooking,
   decideBooking,
   cancelBooking,

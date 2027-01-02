@@ -4,6 +4,17 @@ function page(name,wx={},override={}){let p;const file=path.join(root,'pages',na
 test('schedule demo writes require development and explicit query; release cannot enable them',()=>{
  for(const env of ['develop','trial','release'])for(const query of [{},{demo:'1'}]){const p=page('schedule-rules',{getAccountInfoSync:()=>({miniProgram:{envVersion:env}})});p.onLoad(query);assert.equal(p.data.demoTools,env==='develop'&&query.demo==='1');if(!p.data.demoTools){p.onAddSunday();p.onCloseTomorrowMorning()}}
 })
+test('coach schedule rules page can stage a weekday window before save',()=>{
+ const p=page('schedule-rules',{getAccountInfoSync:()=>({miniProgram:{envVersion:'release'}})})
+ p.onLoad({})
+ p.syncView([{id:'r1',weekday:1,startLocal:'09:00',endLocal:'12:00',durationMin:60,bufferMin:0,location:'私教工作室',courseTypeId:'private_strength_60'}],{selectedWeekday:1})
+ p.onAddRule()
+ p.setData({draft:{id:'',weekday:1,startLocal:'14:00',endLocal:'16:00',durationMin:60,bufferMin:0,location:'私教工作室',courseTypeId:'private_strength_60'}})
+ p.onSaveDraft()
+ assert.equal(p.data.dirty,true)
+ assert.equal(p.data.dayRules.length,2)
+ assert.equal(p.data.editorOpen,false)
+})
 test('posture deep link selects standalone mode while ordinary AI page retains carousel',()=>{
  const p=page('ai');p.onLoad({tool:'posture'});assert.equal(p.data.directPosture,true);assert.equal(p.data.toolSwiperCurrent,1);p.onLoad({});assert.equal(p.data.directPosture,false)
 })

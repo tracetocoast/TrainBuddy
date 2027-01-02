@@ -1,4 +1,6 @@
 {
-  "navigationBarTitleText": "排班规则",
-  "usingComponents": {}
+  "navigationBarTitleText": "上课时间",
+  "usingComponents": {
+    "ui-dialog": "/components/ui-dialog/index"
+  }
 }
